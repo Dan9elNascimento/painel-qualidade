@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '1.11.0';
+  var VERSAO = '1.12.0';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   var ID = 'painel-qualidade-raiz';
   var ZONAS_PADRAO = ['AV', 'D', 'DEM', 'EXZO', 'MI', 'MO', 'OS', 'RO', 'TS', 'RTS'];
@@ -602,6 +602,7 @@
       '<button class="mi" data-v="rt">🔁 Rack Transfer</button>' +
       '<button class="mi" data-v="start">🌅 Start do turno</button>' +
       '<button class="mi" data-v="rel">📑 Puxar relatórios</button>' +
+      '<button class="mi" data-v="etq">🏷️ Imprimir etiqueta</button>' +
       '<button class="mi" disabled title="Em breve">🔜 Próxima automação</button>' +
       '<div class="sec">Sistema</div><button class="mi" data-v="config">🛠️ Configurações</button>' +
       '<div class="rod">v' + VERSAO + (temApp ? (String(window.__painelApp).indexOf('ext-') === 0 ? ' · extensão ✓' : ' · app ✓') : '') + ' · roda com o seu login<button class="voltar" id="fechar">— Minimizar</button></div>' +
@@ -661,6 +662,16 @@
           '<div class="prog" id="rProg"><div class="barra"><i id="rBarra"></i></div><div class="st" id="rSt"></div></div></div>' +
           '<button class="go" id="relGo">📥 Puxar relatórios</button></div>' +
         '<div class="card" style="margin-top:16px"><h3>⬇️ Baixados nesta sessão</h3><div id="relFeitos" style="font-size:13px;color:#6b7280">Nenhum ainda.</div></div>' +
+      '</section>' +
+      '<section class="view" id="v-etq"><h1>Imprimir etiqueta de SKU</h1><p class="sub">Pede a etiqueta ao WMS e imprime direto pelo Chrome, sem depender do programa de impressão da Shopee.</p>' +
+        '<div class="grid" style="margin-top:0"><div class="card"><h3>🏷️ Etiqueta</h3>' +
+          '<label>SKU ID (um por linha)</label><textarea id="eIds" style="height:140px" placeholder="42108055337_265681049802"></textarea>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px"><div><label>Tamanho</label><select id="eTam" style="width:100%;border:1px solid #e5e7eb;border-radius:8px;padding:8px"></select></div>' +
+          '<div><label>Quantidade (de cada)</label><input id="eQtd" type="number" min="1" value="1" style="width:100%;border:1px solid #e5e7eb;border-radius:8px;padding:8px"></div></div>' +
+          '<button class="go" id="eGo" style="margin-top:14px;width:100%">🖨️ Imprimir</button>' +
+          '<div id="eSt" style="font-size:13px;margin-top:10px;color:#6b7280"></div></div>' +
+          '<div class="card"><h3>📄 Etiquetas geradas</h3><div id="eLista" style="font-size:13px;color:#6b7280">Nenhuma ainda.</div>' +
+          '<div style="font-size:12px;color:#6b7280;margin-top:12px">Na janela de impressão, escolha a impressora de etiquetas. Se a etiqueta sair pequena ou cortada, em <b>Mais configurações</b> deixe <b>Escala: Padrão</b> e <b>Margens: Nenhuma</b>.</div></div></div>' +
       '</section>' +
       '<section class="view" id="v-config"><h1>Configurações</h1><p class="sub">Ficam salvas neste navegador.</p><div class="card" style="max-width:560px">' +
         '<h3>On-Hand</h3><label>Zonas para remover (uma por linha)</label><textarea id="zonas"></textarea>' +
@@ -847,6 +858,69 @@
     }
     relAviso(erros.length ? '⚠️ ' + ok + ' baixado(s). Erro em: ' + erros.join(' | ') : '✅ Pronto! ' + ok + ' relatório(s) baixado(s).', erros.length ? null : 100);
     b.disabled = false; b.textContent = '📥 Puxar relatórios';
+  };
+
+  /* ===================== IMPRIMIR ETIQUETA (Print Tool do WMS, imprimindo pelo Chrome) ===================== */
+  var ETQ_TAMANHOS = [{ id: 400010609, size: '50mm*30mm' }, { id: 400010610, size: '35mm*15mm' }, { id: 400010611, size: '75mm*40mm' }];
+  $('eTam').innerHTML = ETQ_TAMANHOS.map(function (t) { return '<option value="' + t.id + '"' + (+cfg.etqTam === t.id ? ' selected' : '') + '>' + t.size.replace('*', ' x ') + '</option>'; }).join('');
+  $('eTam').onchange = function () { cfg.etqTam = +$('eTam').value; salvarCfg(); };
+  var etqFeitas = [];
+  function b64ParaBlob(b64) { var bin = atob(b64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: 'application/pdf' }); }
+  function paginasPdf(b64) { try { var t = atob(b64); return (t.match(/\/Type\s*\/Page[^s]/g) || []).length || 1; } catch (e) { return 1; } }
+  function imprimirPdf(blob) {
+    var url = URL.createObjectURL(blob), f = document.createElement('iframe');
+    f.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
+    f.src = url; document.body.appendChild(f);
+    f.onload = function () {
+      setTimeout(function () {
+        try { f.contentWindow.focus(); f.contentWindow.print(); }
+        catch (e) { window.open(url, '_blank'); }
+        setTimeout(function () { f.remove(); URL.revokeObjectURL(url); }, 120000);
+      }, 400);
+    };
+  }
+  function etqMostrar() {
+    var box = $('eLista'); box.innerHTML = '';
+    if (!etqFeitas.length) { box.textContent = 'Nenhuma ainda.'; return; }
+    etqFeitas.slice(0, 30).forEach(function (e) {
+      var d = document.createElement('div'); d.style.cssText = 'display:flex;gap:6px;align-items:center;margin:4px 0';
+      var n = document.createElement('span'); n.style.flex = '1'; n.textContent = e.id + ' · ' + e.qtd + 'x · ' + e.tam; d.appendChild(n);
+      var b1 = document.createElement('button'); b1.className = 'btn'; b1.textContent = '🖨️ De novo'; b1.onclick = function () { imprimirPdf(e.blob); }; d.appendChild(b1);
+      var b2 = document.createElement('button'); b2.className = 'btn'; b2.textContent = '📄 PDF'; b2.onclick = function () { window.open(URL.createObjectURL(e.blob), '_blank'); }; d.appendChild(b2);
+      box.appendChild(d);
+    });
+  }
+  $('eGo').onclick = async function () {
+    var ids = $('eIds').value.split(/[\s,;]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+    var qtd = Math.max(1, Math.min(500, parseInt($('eQtd').value, 10) || 1));
+    var tam = ETQ_TAMANHOS.filter(function (t) { return t.id === +$('eTam').value; })[0] || ETQ_TAMANHOS[0];
+    if (!ids.length) { $('eSt').textContent = '❌ Digite pelo menos um SKU ID.'; return; }
+    var b = $('eGo'); b.disabled = true;
+    var pdfs = [], erros = [];
+    for (var i = 0; i < ids.length; i++) {
+      $('eSt').textContent = 'Gerando ' + (i + 1) + ' de ' + ids.length + ': ' + ids[i] + '…';
+      try {
+        var d = await wms('POST', '/api/v2/apps/config/printtool/print_item', {
+          tab_type: 1, conf_id: 'sku_id', global_id: tam.id, print_method: 2, paper_size: tam.size, qty: qtd,
+          global_id_size_map: ETQ_TAMANHOS.map(function (t) { return { global_id: t.id, size: t.size }; }),
+          conf_key: 'SKU ID', print_id_list: ids[i] });
+        if (d.fail_msg || (d.fail_list && d.fail_list.length)) throw new Error(d.fail_msg || 'WMS recusou este ID');
+        var itens = (d.list || []).filter(function (x) { return x.print_content; });
+        if (!itens.length) throw new Error('WMS não devolveu etiqueta');
+        itens.forEach(function (x) {
+          var blob = b64ParaBlob(x.print_content), pags = paginasPdf(x.print_content);
+          var reg = { id: ids[i], qtd: qtd, tam: tam.size, blob: blob, pags: pags };
+          pdfs.push(reg); etqFeitas.unshift(reg);
+        });
+      } catch (e) { erros.push(ids[i] + ': ' + e.message); }
+    }
+    etqMostrar();
+    b.disabled = false;
+    if (!pdfs.length) { $('eSt').textContent = '❌ ' + erros.join(' | '); return; }
+    var aviso = pdfs.some(function (p) { return p.pags < p.qtd; }) ? ' Na janela de impressão, coloque Cópias = ' + qtd + '.' : '';
+    $('eSt').textContent = (erros.length ? '⚠️ Erro em: ' + erros.join(' | ') + ' — ' : '✅ ') + pdfs.length + ' etiqueta(s) pronta(s).' + aviso +
+      (pdfs.length > 1 ? ' Abrindo uma janela de impressão por SKU.' : '');
+    for (var k = 0; k < pdfs.length; k++) { imprimirPdf(pdfs[k].blob); if (k < pdfs.length - 1) await esperar(2500); }
   };
 
   function usarArquivos(lista) {
