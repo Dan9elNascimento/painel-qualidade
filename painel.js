@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '1.12.0';
+  var VERSAO = '1.13.0';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   var ID = 'painel-qualidade-raiz';
   var ZONAS_PADRAO = ['AV', 'D', 'DEM', 'EXZO', 'MI', 'MO', 'OS', 'RO', 'TS', 'RTS'];
@@ -593,6 +593,17 @@
     '.log{margin-top:18px;background:#1f2328;color:#d1d5db;border-radius:14px;padding:12px 14px;font:12px Consolas,monospace;height:140px;overflow:auto;white-space:pre-wrap}.ok{color:#4ade80}.er{color:#f87171}' +
     'main{container-type:inline-size}@container (max-width:860px){.kpis{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.hero{flex-direction:column;align-items:stretch}.zona-res{grid-template-columns:repeat(3,1fr)}}' +
     '.ultimo{display:none;margin-top:12px}.ultimo.on{display:flex;gap:10px;align-items:center}' +
+    '.eq{display:grid;grid-template-columns:1.25fr 1fr;gap:18px}.eq .card{border-radius:16px;padding:20px}.eq h4{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#6b7280;margin:18px 0 9px;display:flex;align-items:center;gap:8px}.eq h4:first-child{margin-top:0}.eq h4 .n{background:#EE4D2D;color:#fff;border-radius:50%;width:20px;height:20px;display:grid;place-items:center;font-size:11px}' +
+    '.tipos{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}.tipo{border:1.5px solid #e5e7eb;background:#fff;border-radius:12px;padding:12px 10px;cursor:pointer;text-align:left;transition:.15s}.tipo:hover{border-color:#f5a38f;background:#fff8f6}.tipo b{display:block;font-size:20px;margin-bottom:4px}.tipo span{font-size:12.5px;font-weight:600;color:#1f2328}.tipo.on{border-color:#EE4D2D;background:#fff1ed;box-shadow:0 0 0 3px rgba(238,77,45,.12)}.tipo.on span{color:#EE4D2D}' +
+    '.mais{border:1.5px dashed #d1d5db;color:#6b7280;background:none}.mais span{color:#6b7280}' +
+    '.tams{display:flex;flex-wrap:wrap;gap:8px}.tam{border:1.5px solid #e5e7eb;background:#fff;border-radius:12px;padding:10px 14px;cursor:pointer;display:flex;align-items:center;gap:10px;font-weight:600;font-size:13px}.tam i{display:block;border:2px solid #9ca3af;border-radius:3px;background:#f9fafb}.tam.on{border-color:#EE4D2D;background:#fff1ed;color:#EE4D2D}.tam.on i{border-color:#EE4D2D;background:#ffe3dc}' +
+    '.ids{height:120px;font-size:14px;border-radius:12px;border:1.5px solid #e5e7eb;padding:12px}.ids:focus,.stp input:focus{outline:none;border-color:#EE4D2D}.idc{font-size:12px;color:#6b7280;margin-top:6px}' +
+    '.linha{display:flex;gap:14px;align-items:flex-end;margin-top:4px}.stp{display:flex;border:1.5px solid #e5e7eb;border-radius:12px;overflow:hidden;background:#fff}.stp button{border:0;background:#f4f5f7;width:40px;font-size:18px;cursor:pointer}.stp input{width:64px;border:0;text-align:center;font-size:16px;font-weight:700;padding:10px 0}.stp button{padding:10px 0}' +
+    '.imp{flex:1;background:linear-gradient(120deg,#EE4D2D,#ff7a45);color:#fff;border:0;border-radius:12px;padding:14px;font-size:16px;font-weight:700;cursor:pointer;box-shadow:0 8px 22px rgba(238,77,45,.28)}.imp:disabled{opacity:.6;cursor:default}' +
+    '.est{margin-top:12px;border-radius:10px;padding:10px 12px;font-size:13px;display:none}.est.on{display:block}.est.ok{background:#ecfdf3;color:#067647}.est.er{background:#fef3f2;color:#b42318}.est.vai{background:#f4f5f7;color:#374151}' +
+    '.prev{height:230px;border-radius:12px;background:repeating-conic-gradient(#f3f4f6 0 25%,#fff 0 50%) 0 0/16px 16px;border:1px solid #e5e7eb;display:grid;place-items:center;color:#9ca3af;font-size:13px;overflow:hidden}.prev iframe{width:100%;height:100%;border:0;background:#fff}' +
+    '.hist{margin-top:14px;max-height:260px;overflow:auto}.hi{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:10px;font-size:13px}.hi:nth-child(odd){background:#fafafa}.hi .t{flex:1;min-width:0}.hi .t b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hi .t small{color:#6b7280}.hi button{border:0;background:#eef0f3;border-radius:8px;padding:6px 9px;cursor:pointer;font-size:12px}.hi button:hover{background:#fde3dc}' +
+    '@container (max-width:860px){.eq{grid-template-columns:1fr}}' +
     '</style>' +
     '<button class="pilula" id="pilula" title="Abrir o painel">⚙️ Painel Qualidade <small id="pilSt"></small></button>' +'<div class="app" id="app"><div class="barra-t" id="barraT"><b>⚙️ Painel Qualidade<small>v' + VERSAO + '</small></b>' +'<button class="wb" id="bMin" title="Minimizar">—</button><button class="wb" id="bMax" title="Modo janela">❐</button><button class="wb x" id="bFec" title="Fechar o painel">✕</button></div>' +'<div class="corpo"><aside>' +
       '<div class="logo"><span>⚙️</span><div>Painel Qualidade<small>Automações do WMS</small></div></div>' +
@@ -663,15 +674,17 @@
           '<button class="go" id="relGo">📥 Puxar relatórios</button></div>' +
         '<div class="card" style="margin-top:16px"><h3>⬇️ Baixados nesta sessão</h3><div id="relFeitos" style="font-size:13px;color:#6b7280">Nenhum ainda.</div></div>' +
       '</section>' +
-      '<section class="view" id="v-etq"><h1>Imprimir etiqueta de SKU</h1><p class="sub">Pede a etiqueta ao WMS e imprime direto pelo Chrome, sem depender do programa de impressão da Shopee.</p>' +
-        '<div class="grid" style="margin-top:0"><div class="card"><h3>🏷️ Etiqueta</h3>' +
-          '<label>SKU ID (um por linha)</label><textarea id="eIds" style="height:140px" placeholder="42108055337_265681049802"></textarea>' +
-          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px"><div><label>Tamanho</label><select id="eTam" style="width:100%;border:1px solid #e5e7eb;border-radius:8px;padding:8px"></select></div>' +
-          '<div><label>Quantidade (de cada)</label><input id="eQtd" type="number" min="1" value="1" style="width:100%;border:1px solid #e5e7eb;border-radius:8px;padding:8px"></div></div>' +
-          '<button class="go" id="eGo" style="margin-top:14px;width:100%">🖨️ Imprimir</button>' +
-          '<div id="eSt" style="font-size:13px;margin-top:10px;color:#6b7280"></div></div>' +
-          '<div class="card"><h3>📄 Etiquetas geradas</h3><div id="eLista" style="font-size:13px;color:#6b7280">Nenhuma ainda.</div>' +
-          '<div style="font-size:12px;color:#6b7280;margin-top:12px">Na janela de impressão, escolha a impressora de etiquetas. Se a etiqueta sair pequena ou cortada, em <b>Mais configurações</b> deixe <b>Escala: Padrão</b> e <b>Margens: Nenhuma</b>.</div></div></div>' +
+      '<section class="view" id="v-etq"><h1>Imprimir etiqueta</h1><p class="sub">Pede a etiqueta ao WMS e imprime direto pelo Chrome — funciona mesmo quando o programa de impressão da Shopee trava.</p>' +
+        '<div class="eq"><div class="card">' +
+          '<h4><span class="n">1</span>O que imprimir</h4><div class="tipos" id="eTipos"></div>' +
+          '<h4><span class="n">2</span>Tamanho</h4><div class="tams" id="eTams"></div>' +
+          '<h4><span class="n">3</span><span id="eRot">IDs</span></h4><textarea class="ids" id="eIds" placeholder="Cole aqui — um por linha"></textarea><div class="idc" id="eIdc">Nenhum ID</div>' +
+          '<div class="linha"><div><h4 style="margin:14px 0 8px">Quantidade de cada</h4><div class="stp"><button id="eMenos">−</button><input id="eQtd" type="number" min="1" value="1"><button id="eMais">+</button></div></div>' +
+          '<button class="imp" id="eGo">🖨️ Imprimir</button></div>' +
+          '<div class="est" id="eSt"></div></div>' +
+        '<div class="card"><h4>Prévia</h4><div class="prev" id="ePrev">A última etiqueta aparece aqui</div>' +
+          '<h4>Impressas agora</h4><div class="hist" id="eLista"><div style="color:#9ca3af;font-size:13px">Nenhuma ainda.</div></div>' +
+          '<div style="font-size:12px;color:#6b7280;margin-top:12px;line-height:1.5">💡 Na janela de impressão escolha a impressora de etiquetas. Saiu cortada? Em <b>Mais configurações</b>: <b>Escala Padrão</b> e <b>Margens Nenhuma</b>.</div></div></div>' +
       '</section>' +
       '<section class="view" id="v-config"><h1>Configurações</h1><p class="sub">Ficam salvas neste navegador.</p><div class="card" style="max-width:560px">' +
         '<h3>On-Hand</h3><label>Zonas para remover (uma por linha)</label><textarea id="zonas"></textarea>' +
@@ -861,9 +874,69 @@
   };
 
   /* ===================== IMPRIMIR ETIQUETA (Print Tool do WMS, imprimindo pelo Chrome) ===================== */
-  var ETQ_TAMANHOS = [{ id: 400010609, size: '50mm*30mm' }, { id: 400010610, size: '35mm*15mm' }, { id: 400010611, size: '75mm*40mm' }];
-  $('eTam').innerHTML = ETQ_TAMANHOS.map(function (t) { return '<option value="' + t.id + '"' + (+cfg.etqTam === t.id ? ' selected' : '') + '>' + t.size.replace('*', ' x ') + '</option>'; }).join('');
-  $('eTam').onchange = function () { cfg.etqTam = +$('eTam').value; salvarCfg(); };
+  // Códigos tirados do próprio WMS (Print Tool). Tipos novos podem ser lidos da tela do Print Tool (botão "Buscar mais").
+  var ETQ_BASE = [
+    { conf_id: 'sku_id', nome: 'SKU ID', ico: '🏷️', ex: '42108055337_265681049802', tams: [{ id: 400010609, size: '50mm*30mm' }, { id: 400010610, size: '35mm*15mm' }, { id: 400010611, size: '75mm*40mm' }] },
+    { conf_id: 'location_id', nome: 'Location ID', ico: '📍', ex: 'A2-04-01-1-24', tams: [{ id: 400010606, size: '50mm*100mm' }] },
+    { conf_id: 'box_id', nome: 'Device ID', ico: '📦', ex: 'RIB25886', tams: [{ id: 300000654, size: '50mm*40mm' }, { id: 400010607, size: '50mm*100mm' }] }
+  ];
+  var ICONES = { consumable: '🧴', grid: '🔲', staging: '🚚', upc: '📊', barcode: '📊', external: '🔗', station: '🖥️', device: '📦', location: '📍', sku: '🏷️' };
+  function etqTipos() { var extra = (cfg.etqExtra || []).filter(function (t) { return !ETQ_BASE.some(function (b) { return b.conf_id === t.conf_id; }); }); return ETQ_BASE.concat(extra); }
+  var etqSel = { tipo: cfg.etqTipo || 'sku_id', tam: {} }; if (cfg.etqTams) etqSel.tam = cfg.etqTams;
+  function tipoAtual() { return etqTipos().filter(function (t) { return t.conf_id === etqSel.tipo; })[0] || ETQ_BASE[0]; }
+  function tamAtual() { var t = tipoAtual(); return t.tams.filter(function (x) { return x.id === etqSel.tam[t.conf_id]; })[0] || t.tams[0]; }
+  function desenharEtq() {
+    var t = tipoAtual();
+    $('eTipos').innerHTML = etqTipos().map(function (x) { return '<button class="tipo' + (x.conf_id === t.conf_id ? ' on' : '') + '" data-tp="' + escH(x.conf_id) + '"><b>' + (x.ico || '🏷️') + '</b><span>' + escH(x.nome) + '</span></button>'; }).join('') +
+      '<button class="tipo mais" id="eBuscar" title="Abra o Print Tool do WMS nesta aba e clique aqui"><b>🔍</b><span>Buscar mais tipos</span></button>';
+    var ta = tamAtual();
+    $('eTams').innerHTML = t.tams.map(function (z) {
+      var m = z.size.match(/(\d+)\D+(\d+)/) || [0, 50, 30], w = +m[1], h = +m[2], k = 26 / Math.max(w, h);
+      return '<button class="tam' + (z.id === ta.id ? ' on' : '') + '" data-tm="' + z.id + '"><i style="width:' + Math.max(8, Math.round(w * k)) + 'px;height:' + Math.max(6, Math.round(h * k)) + 'px"></i>' + w + ' × ' + h + ' mm</button>';
+    }).join('');
+    $('eRot').textContent = t.nome + ' (um por linha)'; $('eIds').placeholder = 'Ex.: ' + (t.ex || '') + '\nCole um por linha';
+    [].forEach.call(raiz.querySelectorAll('[data-tp]'), function (b) { b.onclick = function () { etqSel.tipo = b.dataset.tp; cfg.etqTipo = etqSel.tipo; salvarCfg(); desenharEtq(); }; });
+    [].forEach.call(raiz.querySelectorAll('[data-tm]'), function (b) { b.onclick = function () { etqSel.tam[t.conf_id] = +b.dataset.tm; cfg.etqTams = etqSel.tam; salvarCfg(); desenharEtq(); }; });
+    $('eBuscar').onclick = buscarTiposWms;
+  }
+  // Lê a lista de tipos/tamanhos direto da tela do Print Tool aberta nesta aba (componentes do próprio WMS)
+  function buscarTiposWms() {
+    var achados = {}, vistos = new WeakSet(), n = 0;
+    function tamanhosDe(o, prof) {
+      var r = [], ja = new WeakSet();
+      (function cav(v, d) {
+        if (!v || typeof v !== 'object' || d > 3 || ja.has(v)) return; ja.add(v);
+        if (Array.isArray(v)) { v.slice(0, 50).forEach(function (x) { if (x && typeof x === 'object' && x.global_id && (x.size || x.paper_size || x.name)) r.push({ id: +x.global_id, size: String(x.size || x.paper_size || x.name) }); else cav(x, d + 1); }); return; }
+        Object.keys(v).slice(0, 60).forEach(function (k) { if (k[0] !== '_' && k[0] !== '$') cav(v[k], d + 1); });
+      })(o, prof);
+      return r;
+    }
+    function varre(v, d) {
+      if (!v || typeof v !== 'object' || d > 6 || vistos.has(v)) return; vistos.add(v); if (++n > 200000) return;
+      if (Array.isArray(v)) { v.slice(0, 400).forEach(function (x) { varre(x, d + 1); }); return; }
+      if (typeof v.conf_id === 'string' && v.conf_id) {
+        var tams = tamanhosDe(v, 0);
+        if (tams.length) {
+          var nome = String(v.conf_key || v.conf_name || v.name || v.label || v.conf_id);
+          var a = achados[v.conf_id] || (achados[v.conf_id] = { conf_id: v.conf_id, nome: nome, tams: [] });
+          tams.forEach(function (z) { if (!a.tams.some(function (q) { return q.id === z.id; })) a.tams.push(z); });
+        }
+      }
+      Object.keys(v).slice(0, 80).forEach(function (k) { if (k[0] !== '_' && k !== '$parent' && k !== '$root' && k !== '$el') { try { varre(v[k], d + 1); } catch (e) {} } });
+    }
+    var els = document.querySelectorAll('*');
+    for (var i = 0; i < els.length && n < 200000; i++) { var vm = els[i].__vue__; if (vm && !vistos.has(vm)) { vistos.add(vm); try { varre(vm.$data, 0); varre(vm.$props, 0); } catch (e) {} } }
+    var lista = Object.keys(achados).map(function (k) { var a = achados[k], low = (a.nome + ' ' + k).toLowerCase(); a.ico = Object.keys(ICONES).filter(function (c) { return low.indexOf(c) >= 0; }).map(function (c) { return ICONES[c]; })[0] || '🏷️'; return a; });
+    if (!lista.length) { etqStatus('er', 'Não achei a lista de tipos nesta página. Abra o WMS em Configurações → Print Tool → Print, abra o painel ali e clique em "Buscar mais tipos" de novo.'); return; }
+    cfg.etqExtra = lista; salvarCfg(); desenharEtq();
+    etqStatus('ok', '✅ ' + lista.length + ' tipo(s) lidos do WMS: ' + lista.map(function (a) { return a.nome; }).join(', ') + '. Ficam salvos neste navegador.');
+  }
+  function etqStatus(tipo, txt) { var e = $('eSt'); e.className = 'est on ' + tipo; e.textContent = txt; }
+  function contarIds() { var n = $('eIds').value.split(/[\s,;]+/).filter(Boolean).length; $('eIdc').textContent = n ? n + ' ID' + (n > 1 ? 's' : '') + ' · ' + n * (parseInt($('eQtd').value, 10) || 1) + ' etiqueta(s) no total' : 'Nenhum ID'; }
+  $('eIds').oninput = contarIds; $('eQtd').oninput = contarIds;
+  $('eMenos').onclick = function () { $('eQtd').value = Math.max(1, (parseInt($('eQtd').value, 10) || 1) - 1); contarIds(); };
+  $('eMais').onclick = function () { $('eQtd').value = Math.min(500, (parseInt($('eQtd').value, 10) || 1) + 1); contarIds(); };
+  desenharEtq();
   var etqFeitas = [];
   function b64ParaBlob(b64) { var bin = atob(b64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: 'application/pdf' }); }
   function paginasPdf(b64) { try { var t = atob(b64); return (t.match(/\/Type\s*\/Page[^s]/g) || []).length || 1; } catch (e) { return 1; } }
@@ -873,53 +946,57 @@
     f.src = url; document.body.appendChild(f);
     f.onload = function () {
       setTimeout(function () {
-        try { f.contentWindow.focus(); f.contentWindow.print(); }
-        catch (e) { window.open(url, '_blank'); }
+        try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { window.open(url, '_blank'); }
         setTimeout(function () { f.remove(); URL.revokeObjectURL(url); }, 120000);
       }, 400);
     };
   }
+  function previa(blob) { var u = URL.createObjectURL(blob); $('ePrev').innerHTML = '<iframe src="' + u + '#toolbar=0&navpanes=0&view=Fit"></iframe>'; }
   function etqMostrar() {
     var box = $('eLista'); box.innerHTML = '';
-    if (!etqFeitas.length) { box.textContent = 'Nenhuma ainda.'; return; }
-    etqFeitas.slice(0, 30).forEach(function (e) {
-      var d = document.createElement('div'); d.style.cssText = 'display:flex;gap:6px;align-items:center;margin:4px 0';
-      var n = document.createElement('span'); n.style.flex = '1'; n.textContent = e.id + ' · ' + e.qtd + 'x · ' + e.tam; d.appendChild(n);
-      var b1 = document.createElement('button'); b1.className = 'btn'; b1.textContent = '🖨️ De novo'; b1.onclick = function () { imprimirPdf(e.blob); }; d.appendChild(b1);
-      var b2 = document.createElement('button'); b2.className = 'btn'; b2.textContent = '📄 PDF'; b2.onclick = function () { window.open(URL.createObjectURL(e.blob), '_blank'); }; d.appendChild(b2);
+    if (!etqFeitas.length) { box.innerHTML = '<div style="color:#9ca3af;font-size:13px">Nenhuma ainda.</div>'; return; }
+    etqFeitas.slice(0, 40).forEach(function (e) {
+      var d = document.createElement('div'); d.className = 'hi';
+      d.innerHTML = '<span style="font-size:18px">' + e.ico + '</span><div class="t"><b></b><small></small></div>';
+      d.querySelector('b').textContent = e.id; d.querySelector('small').textContent = e.tipo + ' · ' + e.tam.replace('*', ' × ') + ' · ' + e.qtd + 'x · ' + e.hora;
+      [['👁️', 'Ver', function () { previa(e.blob); }], ['🖨️', 'Imprimir de novo', function () { imprimirPdf(e.blob); }]].forEach(function (a) {
+        var b = document.createElement('button'); b.textContent = a[0]; b.title = a[1]; b.onclick = a[2]; d.appendChild(b);
+      });
       box.appendChild(d);
     });
   }
   $('eGo').onclick = async function () {
     var ids = $('eIds').value.split(/[\s,;]+/).map(function (x) { return x.trim(); }).filter(Boolean);
     var qtd = Math.max(1, Math.min(500, parseInt($('eQtd').value, 10) || 1));
-    var tam = ETQ_TAMANHOS.filter(function (t) { return t.id === +$('eTam').value; })[0] || ETQ_TAMANHOS[0];
-    if (!ids.length) { $('eSt').textContent = '❌ Digite pelo menos um SKU ID.'; return; }
-    var b = $('eGo'); b.disabled = true;
+    var tp = tipoAtual(), tam = tamAtual();
+    if (!ids.length) { etqStatus('er', 'Cole pelo menos um ' + tp.nome + '.'); return; }
+    var b = $('eGo'); b.disabled = true; b.textContent = '⏳ Gerando…';
     var pdfs = [], erros = [];
     for (var i = 0; i < ids.length; i++) {
-      $('eSt').textContent = 'Gerando ' + (i + 1) + ' de ' + ids.length + ': ' + ids[i] + '…';
+      etqStatus('vai', 'Gerando ' + (i + 1) + ' de ' + ids.length + ': ' + ids[i] + '…');
       try {
         var d = await wms('POST', '/api/v2/apps/config/printtool/print_item', {
-          tab_type: 1, conf_id: 'sku_id', global_id: tam.id, print_method: 2, paper_size: tam.size, qty: qtd,
-          global_id_size_map: ETQ_TAMANHOS.map(function (t) { return { global_id: t.id, size: t.size }; }),
-          conf_key: 'SKU ID', print_id_list: ids[i] });
-        if (d.fail_msg || (d.fail_list && d.fail_list.length)) throw new Error(d.fail_msg || 'WMS recusou este ID');
+          tab_type: 1, conf_id: tp.conf_id, global_id: tam.id, print_method: 2, paper_size: tam.size, qty: qtd,
+          global_id_size_map: tp.tams.map(function (t) { return { global_id: t.id, size: t.size }; }),
+          conf_key: tp.nome, print_id_list: ids[i] });
+        if (d.fail_msg || (d.fail_list && d.fail_list.length)) throw new Error(d.fail_msg || 'o WMS recusou');
         var itens = (d.list || []).filter(function (x) { return x.print_content; });
-        if (!itens.length) throw new Error('WMS não devolveu etiqueta');
+        if (!itens.length) throw new Error('o WMS não devolveu etiqueta');
         itens.forEach(function (x) {
-          var blob = b64ParaBlob(x.print_content), pags = paginasPdf(x.print_content);
-          var reg = { id: ids[i], qtd: qtd, tam: tam.size, blob: blob, pags: pags };
+          var reg = { id: ids[i], tipo: tp.nome, ico: tp.ico || '🏷️', qtd: qtd, tam: tam.size, blob: b64ParaBlob(x.print_content), pags: paginasPdf(x.print_content), hora: new Date().toLocaleTimeString('pt-BR').slice(0, 5) };
           pdfs.push(reg); etqFeitas.unshift(reg);
         });
-      } catch (e) { erros.push(ids[i] + ': ' + e.message); }
+      } catch (e) {
+        var m = String(e.message).replace(/^WMS: /, '');
+        if (/not found|can not found|não/i.test(m)) m = 'não existe no WMS'; else if (/Invalid Input/i.test(m)) m = 'formato inválido';
+        erros.push(ids[i] + ' (' + m + ')');
+      }
     }
-    etqMostrar();
-    b.disabled = false;
-    if (!pdfs.length) { $('eSt').textContent = '❌ ' + erros.join(' | '); return; }
-    var aviso = pdfs.some(function (p) { return p.pags < p.qtd; }) ? ' Na janela de impressão, coloque Cópias = ' + qtd + '.' : '';
-    $('eSt').textContent = (erros.length ? '⚠️ Erro em: ' + erros.join(' | ') + ' — ' : '✅ ') + pdfs.length + ' etiqueta(s) pronta(s).' + aviso +
-      (pdfs.length > 1 ? ' Abrindo uma janela de impressão por SKU.' : '');
+    etqMostrar(); b.disabled = false; b.textContent = '🖨️ Imprimir';
+    if (!pdfs.length) { etqStatus('er', '❌ Nada impresso: ' + erros.join(', ')); return; }
+    previa(pdfs[0].blob);
+    var copias = pdfs.some(function (p) { return p.pags < p.qtd; }) ? ' Na janela de impressão coloque Cópias = ' + qtd + '.' : '';
+    etqStatus(erros.length ? 'er' : 'ok', (erros.length ? '⚠️ ' + pdfs.length + ' pronta(s). Não deu: ' + erros.join(', ') + '.' : '✅ ' + pdfs.length + ' etiqueta(s) pronta(s).') + copias + (pdfs.length > 1 ? ' Abre uma janela de impressão por ID.' : ''));
     for (var k = 0; k < pdfs.length; k++) { imprimirPdf(pdfs[k].blob); if (k < pdfs.length - 1) await esperar(2500); }
   };
 
