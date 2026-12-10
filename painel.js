@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '1.13.0';
+  var VERSAO = '1.14.0';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   var ID = 'painel-qualidade-raiz';
   var ZONAS_PADRAO = ['AV', 'D', 'DEM', 'EXZO', 'MI', 'MO', 'OS', 'RO', 'TS', 'RTS'];
@@ -604,6 +604,7 @@
     '.prev{height:230px;border-radius:12px;background:repeating-conic-gradient(#f3f4f6 0 25%,#fff 0 50%) 0 0/16px 16px;border:1px solid #e5e7eb;display:grid;place-items:center;color:#9ca3af;font-size:13px;overflow:hidden}.prev iframe{width:100%;height:100%;border:0;background:#fff}' +
     '.hist{margin-top:14px;max-height:260px;overflow:auto}.hi{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:10px;font-size:13px}.hi:nth-child(odd){background:#fafafa}.hi .t{flex:1;min-width:0}.hi .t b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hi .t small{color:#6b7280}.hi button{border:0;background:#eef0f3;border-radius:8px;padding:6px 9px;cursor:pointer;font-size:12px}.hi button:hover{background:#fde3dc}' +
     '@container (max-width:860px){.eq{grid-template-columns:1fr}}' +
+    '.tb{width:100%;border-collapse:collapse;font-size:13px}.tb th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#6b7280;padding:8px;border-bottom:1px solid #e5e7eb;position:sticky;top:0;background:#fff}.tb td{padding:8px;border-bottom:1px solid #f1f2f4}.tb td.n{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.tb tr.er td{color:#b42318}.tbw{max-height:340px;overflow:auto;margin-top:6px}' +
     '</style>' +
     '<button class="pilula" id="pilula" title="Abrir o painel">⚙️ Painel Qualidade <small id="pilSt"></small></button>' +'<div class="app" id="app"><div class="barra-t" id="barraT"><b>⚙️ Painel Qualidade<small>v' + VERSAO + '</small></b>' +'<button class="wb" id="bMin" title="Minimizar">—</button><button class="wb" id="bMax" title="Modo janela">❐</button><button class="wb x" id="bFec" title="Fechar o painel">✕</button></div>' +'<div class="corpo"><aside>' +
       '<div class="logo"><span>⚙️</span><div>Painel Qualidade<small>Automações do WMS</small></div></div>' +
@@ -614,6 +615,7 @@
       '<button class="mi" data-v="start">🌅 Start do turno</button>' +
       '<button class="mi" data-v="rel">📑 Puxar relatórios</button>' +
       '<button class="mi" data-v="etq">🏷️ Imprimir etiqueta</button>' +
+      '<button class="mi" data-v="nw">⚖️ Net Weight</button>' +
       '<button class="mi" disabled title="Em breve">🔜 Próxima automação</button>' +
       '<div class="sec">Sistema</div><button class="mi" data-v="config">🛠️ Configurações</button>' +
       '<div class="rod">v' + VERSAO + (temApp ? (String(window.__painelApp).indexOf('ext-') === 0 ? ' · extensão ✓' : ' · app ✓') : '') + ' · roda com o seu login<button class="voltar" id="fechar">— Minimizar</button></div>' +
@@ -685,6 +687,17 @@
         '<div class="card"><h4>Prévia</h4><div class="prev" id="ePrev">A última etiqueta aparece aqui</div>' +
           '<h4>Impressas agora</h4><div class="hist" id="eLista"><div style="color:#9ca3af;font-size:13px">Nenhuma ainda.</div></div>' +
           '<div style="font-size:12px;color:#6b7280;margin-top:12px;line-height:1.5">💡 Na janela de impressão escolha a impressora de etiquetas. Saiu cortada? Em <b>Mais configurações</b>: <b>Escala Padrão</b> e <b>Margens Nenhuma</b>.</div></div></div>' +
+      '</section>' +
+      '<section class="view" id="v-nw"><h1>Net Weight dos SKUs</h1><p class="sub">Busca no WMS o Net Weight (o mesmo do SKU Info do Inventory Map) de uma lista de SKUs e devolve a planilha preenchida.</p>' +
+        '<div class="eq"><div class="card">' +
+          '<h4><span class="n">1</span>Planilha com os SKUs</h4><div class="drop" id="nwDrop">Arraste aqui a planilha (.xlsx ou .csv) com a coluna <b>SKU</b><br><small>ou clique para escolher</small></div><input type="file" id="nwArq" accept=".xlsx,.csv" hidden>' +
+          '<h4><span class="n">2</span>Ou cole os SKUs</h4><textarea class="ids" id="nwIds" placeholder="Um SKU por linha"></textarea><div class="idc" id="nwIdc">Nenhum SKU</div>' +
+          '<div class="linha"><button class="imp" id="nwGo">⚖️ Buscar Net Weight</button></div>' +
+          '<div class="prog" id="nwProg" style="margin-top:14px"><div class="barra" style="background:#f1f2f4"><i id="nwBarra" style="background:#EE4D2D"></i></div><div class="st" id="nwSt" style="color:#374151"></div></div>' +
+          '<div class="est" id="nwRes"></div></div>' +
+        '<div class="card"><h4>Resultado</h4><div class="kpis" style="grid-template-columns:repeat(3,1fr);margin-top:0"><div class="k"><b id="nwK1">0</b><span>SKUs</span></div><div class="k"><b id="nwK2">0</b><span>Com Net Weight</span></div><div class="k d"><b id="nwK3">0</b><span>Sem valor / erro</span></div></div>' +
+          '<div class="tbw"><table class="tb"><thead><tr><th>SKU</th><th style="text-align:right">Net Weight</th></tr></thead><tbody id="nwTb"><tr><td colspan="2" style="color:#9ca3af">Nada ainda.</td></tr></tbody></table></div>' +
+          '<button class="btn l" id="nwBaixar" style="margin-top:12px;width:100%;display:none">⬇️ Baixar planilha preenchida</button></div></div>' +
       '</section>' +
       '<section class="view" id="v-config"><h1>Configurações</h1><p class="sub">Ficam salvas neste navegador.</p><div class="card" style="max-width:560px">' +
         '<h3>On-Hand</h3><label>Zonas para remover (uma por linha)</label><textarea id="zonas"></textarea>' +
@@ -872,6 +885,75 @@
     relAviso(erros.length ? '⚠️ ' + ok + ' baixado(s). Erro em: ' + erros.join(' | ') : '✅ Pronto! ' + ok + ' relatório(s) baixado(s).', erros.length ? null : 100);
     b.disabled = false; b.textContent = '📥 Puxar relatórios';
   };
+
+  /* ===================== NET WEIGHT (sku_detail do WMS) ===================== */
+  var nwBlob = null, nwNome = '';
+  function nwSkus() { return $('nwIds').value.split(/[\s,;]+/).map(function (x) { return x.trim(); }).filter(function (x) { return /^\d+_\d+$/.test(x) || /^\d{6,}$/.test(x); }); }
+  function nwContar() { var n = nwSkus().length; $('nwIdc').textContent = n ? n + ' SKU' + (n > 1 ? 's' : '') + ' na lista' : 'Nenhum SKU'; }
+  $('nwIds').oninput = nwContar;
+  async function nwCarregar(f) {
+    if (!f) return;
+    try {
+      var tabs = await lerArquivo(f.name, new Uint8Array(await f.arrayBuffer())), t = tabs[0];
+      var ci = t.cab.findIndex(function (c) { return /^(sku|sku_id|sku id)$/i.test(String(c).trim()); }); if (ci < 0) ci = 0;
+      var lista = t.linhas.map(function (l) { return String(l[ci] == null ? '' : l[ci]).trim(); }).filter(Boolean);
+      $('nwIds').value = lista.join('\n'); nwContar();
+      $('nwDrop').innerHTML = '✅ <b>' + escH(f.name) + '</b> — ' + fmt(lista.length) + ' SKUs carregados<br><small>clique para trocar</small>';
+    } catch (e) { $('nwDrop').innerHTML = '❌ ' + escH(e.message) + '<br><small>clique para tentar outro arquivo</small>'; }
+  }
+  $('nwDrop').onclick = function () { $('nwArq').click(); };
+  $('nwArq').onchange = function () { nwCarregar(this.files[0]); this.value = ''; };
+  $('nwDrop').addEventListener('dragover', function (e) { e.preventDefault(); this.classList.add('hv'); });
+  $('nwDrop').addEventListener('dragleave', function () { this.classList.remove('hv'); });
+  $('nwDrop').addEventListener('drop', function (e) { e.preventDefault(); this.classList.remove('hv'); nwCarregar(e.dataTransfer.files[0]); });
+  $('nwGo').onclick = async function () {
+    var skus = nwSkus();
+    if (!skus.length) { var r0 = $('nwRes'); r0.className = 'est on er'; r0.textContent = 'Carregue a planilha ou cole os SKUs.'; return; }
+    var b = $('nwGo'); b.disabled = true; b.textContent = '⏳ Buscando…'; $('nwBaixar').style.display = 'none'; $('nwRes').className = 'est';
+    $('nwProg').classList.add('on');
+    var unicos = Array.from(new Set(skus)), res = {}, feitos = 0, idx = 0;
+    async function trabalhador() {
+      while (idx < unicos.length) {
+        var sku = unicos[idx++], tent = 0;
+        while (true) {
+          try {
+            var d = await wms('GET', '/api/v2/apps/basic/sku/sku_detail?sku_id=' + encodeURIComponent(sku));
+            res[sku] = { nw: d.net_weight, nome: d.sku_name || '', c: d.length, l: d.width, a: d.height, gw: d.gross_weight };
+            break;
+          } catch (e) {
+            if (/Sessão/.test(e.message)) throw e;
+            if (++tent >= 3 || /WMS:/.test(e.message)) { res[sku] = { erro: e.message.replace(/^WMS: /, '') }; break; }
+            await esperar(1500 * tent);
+          }
+        }
+        feitos++;
+        if (feitos % 5 === 0 || feitos === unicos.length) { $('nwBarra').style.width = Math.round(100 * feitos / unicos.length) + '%'; $('nwSt').textContent = 'Consultando ' + fmt(feitos) + ' de ' + fmt(unicos.length) + '…'; $('pilSt').textContent = '· Net Weight ' + feitos + '/' + unicos.length; }
+      }
+    }
+    try {
+      await Promise.all([trabalhador(), trabalhador(), trabalhador(), trabalhador()]);
+    } catch (e) {
+      $('nwRes').className = 'est on er'; $('nwRes').textContent = '❌ ' + e.message; b.disabled = false; b.textContent = '⚖️ Buscar Net Weight'; return;
+    }
+    var linhas = skus.map(function (s) {
+      var r = res[s] || {}, tem = r.nw !== undefined && r.nw !== null && r.nw !== '';
+      return [s, tem ? Number(r.nw) : '', r.nome || '', r.c || '', r.l || '', r.a || '', r.erro ? 'Erro: ' + r.erro : (tem && Number(r.nw) > 0 ? 'OK' : 'Sem Net Weight no WMS')];
+    });
+    var ok = linhas.filter(function (l) { return l[6] === 'OK'; }).length;
+    $('nwK1').textContent = fmt(linhas.length); $('nwK2').textContent = fmt(ok); $('nwK3').textContent = fmt(linhas.length - ok);
+    $('nwTb').innerHTML = linhas.slice(0, 300).map(function (l) { return '<tr' + (l[6] === 'OK' ? '' : ' class="er"') + '><td>' + escH(l[0]) + '</td><td class="n">' + (l[6] === 'OK' ? fmt(l[1]) : escH(l[6].replace(/^Erro: /, ''))) + '</td></tr>'; }).join('') +
+      (linhas.length > 300 ? '<tr><td colspan="2" style="color:#9ca3af">… e mais ' + fmt(linhas.length - 300) + ' na planilha</td></tr>' : '');
+    var hoje = new Date();
+    nwNome = 'Net Weight PE ' + String(hoje.getDate()).padStart(2, '0') + '-' + String(hoje.getMonth() + 1).padStart(2, '0') + '.xlsx';
+    nwBlob = await gerarXLSX([{ nome: 'Net Weight', cab: ['SKU', 'Net Weight', 'Nome do SKU', 'Comprimento', 'Largura', 'Altura', 'Status'], linhas: linhas }]);
+    baixarBlob(nwBlob, nwNome);
+    $('nwBaixar').style.display = 'block';
+    $('nwRes').className = 'est on ' + (ok === linhas.length ? 'ok' : 'er');
+    $('nwRes').textContent = (ok === linhas.length ? '✅ ' : '⚠️ ') + fmt(ok) + ' de ' + fmt(linhas.length) + ' SKUs com Net Weight. Planilha "' + nwNome + '" baixada.';
+    log('⚖️ Net Weight: ' + ok + '/' + linhas.length + ' → ' + nwNome, 'ok');
+    b.disabled = false; b.textContent = '⚖️ Buscar Net Weight';
+  };
+  $('nwBaixar').onclick = function () { if (nwBlob) baixarBlob(nwBlob, nwNome); };
 
   /* ===================== IMPRIMIR ETIQUETA (Print Tool do WMS, imprimindo pelo Chrome) ===================== */
   // Códigos tirados do próprio WMS (Print Tool). Tipos novos podem ser lidos da tela do Print Tool (botão "Buscar mais").
