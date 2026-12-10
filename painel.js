@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '1.14.0';
+  var VERSAO = '1.14.1';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   var ID = 'painel-qualidade-raiz';
   var ZONAS_PADRAO = ['AV', 'D', 'DEM', 'EXZO', 'MI', 'MO', 'OS', 'RO', 'TS', 'RTS'];
@@ -696,7 +696,7 @@
           '<div class="prog" id="nwProg" style="margin-top:14px"><div class="barra" style="background:#f1f2f4"><i id="nwBarra" style="background:#EE4D2D"></i></div><div class="st" id="nwSt" style="color:#374151"></div></div>' +
           '<div class="est" id="nwRes"></div></div>' +
         '<div class="card"><h4>Resultado</h4><div class="kpis" style="grid-template-columns:repeat(3,1fr);margin-top:0"><div class="k"><b id="nwK1">0</b><span>SKUs</span></div><div class="k"><b id="nwK2">0</b><span>Com Net Weight</span></div><div class="k d"><b id="nwK3">0</b><span>Sem valor / erro</span></div></div>' +
-          '<div class="tbw"><table class="tb"><thead><tr><th>SKU</th><th style="text-align:right">Net Weight</th></tr></thead><tbody id="nwTb"><tr><td colspan="2" style="color:#9ca3af">Nada ainda.</td></tr></tbody></table></div>' +
+          '<div class="tbw"><table class="tb"><thead><tr><th>SKU</th><th style="text-align:right">Net Weight (kg)</th></tr></thead><tbody id="nwTb"><tr><td colspan="2" style="color:#9ca3af">Nada ainda.</td></tr></tbody></table></div>' +
           '<button class="btn l" id="nwBaixar" style="margin-top:12px;width:100%;display:none">⬇️ Baixar planilha preenchida</button></div></div>' +
       '</section>' +
       '<section class="view" id="v-config"><h1>Configurações</h1><p class="sub">Ficam salvas neste navegador.</p><div class="card" style="max-width:560px">' +
@@ -937,7 +937,10 @@
     }
     var linhas = skus.map(function (s) {
       var r = res[s] || {}, tem = r.nw !== undefined && r.nw !== null && r.nw !== '';
-      return [s, tem ? Number(r.nw) : '', r.nome || '', r.c || '', r.l || '', r.a || '', r.erro ? 'Erro: ' + r.erro : (tem && Number(r.nw) > 0 ? 'OK' : 'Sem Net Weight no WMS')];
+      // WMS guarda peso em gramas e medidas em mm; o SKU Info mostra kg e cm
+      function kg(v) { return Math.round(Number(v) / 1000 * 10000) / 10000; }
+      function cm(v) { return v === undefined || v === null || v === '' ? '' : Math.round(Number(v) / 10 * 100) / 100; }
+      return [s, tem ? kg(r.nw) : '', r.nome || '', cm(r.c), cm(r.l), cm(r.a), r.erro ? 'Erro: ' + r.erro : (tem && Number(r.nw) > 0 ? 'OK' : 'Sem Net Weight no WMS')];
     });
     var ok = linhas.filter(function (l) { return l[6] === 'OK'; }).length;
     $('nwK1').textContent = fmt(linhas.length); $('nwK2').textContent = fmt(ok); $('nwK3').textContent = fmt(linhas.length - ok);
@@ -945,7 +948,7 @@
       (linhas.length > 300 ? '<tr><td colspan="2" style="color:#9ca3af">… e mais ' + fmt(linhas.length - 300) + ' na planilha</td></tr>' : '');
     var hoje = new Date();
     nwNome = 'Net Weight PE ' + String(hoje.getDate()).padStart(2, '0') + '-' + String(hoje.getMonth() + 1).padStart(2, '0') + '.xlsx';
-    nwBlob = await gerarXLSX([{ nome: 'Net Weight', cab: ['SKU', 'Net Weight', 'Nome do SKU', 'Comprimento', 'Largura', 'Altura', 'Status'], linhas: linhas }]);
+    nwBlob = await gerarXLSX([{ nome: 'Net Weight', cab: ['SKU', 'Net Weight', 'Nome do SKU', 'Comprimento (cm)', 'Largura (cm)', 'Altura (cm)', 'Status'], linhas: linhas }]);
     baixarBlob(nwBlob, nwNome);
     $('nwBaixar').style.display = 'block';
     $('nwRes').className = 'est on ' + (ok === linhas.length ? 'ok' : 'er');
