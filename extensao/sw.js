@@ -58,6 +58,13 @@ async function rodarEmSite(url, func, args, segundos) {
   }
 }
 
+// Produtividade: manda os dados para o app (Apps Script) da planilha da pessoa e devolve a resposta
+async function enviarPlanilha(url, corpo) {
+  if (!/^https:\/\/script\.google\.com\/[^\s]+\/exec$/.test(String(url || ''))) throw new Error('Link da planilha inválido (tem que ser https://script.google.com/…/exec).');
+  const r = await fetch(url, { method: 'POST', body: String(corpo || ''), headers: { 'content-type': 'text/plain;charset=utf-8' }, credentials: 'include', redirect: 'follow' });
+  return { status: r.status, texto: await r.text() };
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, responder) => {
   (async () => {
     try {
@@ -65,6 +72,7 @@ chrome.runtime.onMessage.addListener((msg, sender, responder) => {
       if (msg.acao === 'ping') dados = { versao: chrome.runtime.getManifest().version };
       else if (msg.acao === 'cubiscan') dados = await rodarEmSite(CUB_URL, cubiscanNoQuadro, [msg.whs || 'BRFPE1'], 120);
       else if (msg.acao === 'eosBacklog') dados = await rodarEmSite(EOS_URL, eosNoQuadro, [], 90);
+      else if (msg.acao === 'planilha') dados = await enviarPlanilha(msg.url, msg.corpo);
       else throw new Error('Ação desconhecida: ' + msg.acao);
       responder({ ok: true, dados: dados });
     } catch (e) { responder({ ok: false, erro: String((e && e.message) || e) }); }

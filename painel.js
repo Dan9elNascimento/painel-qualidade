@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '1.14.1';
+  var VERSAO = '1.15.0';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   var ID = 'painel-qualidade-raiz';
   var ZONAS_PADRAO = ['AV', 'D', 'DEM', 'EXZO', 'MI', 'MO', 'OS', 'RO', 'TS', 'RTS'];
@@ -605,6 +605,7 @@
     '.hist{margin-top:14px;max-height:260px;overflow:auto}.hi{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:10px;font-size:13px}.hi:nth-child(odd){background:#fafafa}.hi .t{flex:1;min-width:0}.hi .t b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hi .t small{color:#6b7280}.hi button{border:0;background:#eef0f3;border-radius:8px;padding:6px 9px;cursor:pointer;font-size:12px}.hi button:hover{background:#fde3dc}' +
     '@container (max-width:860px){.eq{grid-template-columns:1fr}}' +
     '.tb{width:100%;border-collapse:collapse;font-size:13px}.tb th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#6b7280;padding:8px;border-bottom:1px solid #e5e7eb;position:sticky;top:0;background:#fff}.tb td{padding:8px;border-bottom:1px solid #f1f2f4}.tb td.n{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.tb tr.er td{color:#b42318}.tbw{max-height:340px;overflow:auto;margin-top:6px}' +
+    '.campo{width:100%;box-sizing:border-box;border:1.5px solid #e5e7eb;border-radius:12px;padding:11px 12px;font-size:14px;background:#fff}.campo:focus{outline:none;border-color:#EE4D2D}.prl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}.prl select,.prl input{border:1.5px solid #e5e7eb;border-radius:10px;padding:9px 10px;font-size:13px;background:#fff}.imp.off{background:#1f2328;box-shadow:none}.dica{font-size:12px;color:#6b7280;line-height:1.55;margin-top:12px}' +
     '</style>' +
     '<button class="pilula" id="pilula" title="Abrir o painel">⚙️ Painel Qualidade <small id="pilSt"></small></button>' +'<div class="app" id="app"><div class="barra-t" id="barraT"><b>⚙️ Painel Qualidade<small>v' + VERSAO + '</small></b>' +'<button class="wb" id="bMin" title="Minimizar">—</button><button class="wb" id="bMax" title="Modo janela">❐</button><button class="wb x" id="bFec" title="Fechar o painel">✕</button></div>' +'<div class="corpo"><aside>' +
       '<div class="logo"><span>⚙️</span><div>Painel Qualidade<small>Automações do WMS</small></div></div>' +
@@ -616,6 +617,7 @@
       '<button class="mi" data-v="rel">📑 Puxar relatórios</button>' +
       '<button class="mi" data-v="etq">🏷️ Imprimir etiqueta</button>' +
       '<button class="mi" data-v="nw">⚖️ Net Weight</button>' +
+      '<button class="mi" data-v="prod">📈 Produtividade</button>' +
       '<button class="mi" disabled title="Em breve">🔜 Próxima automação</button>' +
       '<div class="sec">Sistema</div><button class="mi" data-v="config">🛠️ Configurações</button>' +
       '<div class="rod">v' + VERSAO + (temApp ? (String(window.__painelApp).indexOf('ext-') === 0 ? ' · extensão ✓' : ' · app ✓') : '') + ' · roda com o seu login<button class="voltar" id="fechar">— Minimizar</button></div>' +
@@ -698,6 +700,26 @@
         '<div class="card"><h4>Resultado</h4><div class="kpis" style="grid-template-columns:repeat(3,1fr);margin-top:0"><div class="k"><b id="nwK1">0</b><span>SKUs</span></div><div class="k"><b id="nwK2">0</b><span>Com Net Weight</span></div><div class="k d"><b id="nwK3">0</b><span>Sem valor / erro</span></div></div>' +
           '<div class="tbw"><table class="tb"><thead><tr><th>SKU</th><th style="text-align:right">Net Weight (kg)</th></tr></thead><tbody id="nwTb"><tr><td colspan="2" style="color:#9ca3af">Nada ainda.</td></tr></tbody></table></div>' +
           '<button class="btn l" id="nwBaixar" style="margin-top:12px;width:100%;display:none">⬇️ Baixar planilha preenchida</button></div></div>' +
+      '</section>' +
+      '<section class="view" id="v-prod"><h1>Produtividade hora a hora</h1><p class="sub">Puxa do dashboard de produtividade do WMS (Picking e Checking), pessoa por pessoa e hora por hora, e joga na sua planilha do Google — sempre atualizando. Na planilha você escolhe de que hora até que hora e vê quem está batendo a meta.</p>' +
+        '<div class="eq"><div class="card">' +
+          '<h4><span class="n">1</span>Atualização automática</h4>' +
+          '<div class="linha"><button class="imp" id="prAuto">▶️ Ligar automático</button></div>' +
+          '<div class="prl">A cada <select id="prMin"><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option></select>' +
+            '<button class="btn" id="prAgora">🔄 Atualizar agora</button></div>' +
+          '<div class="prog" id="prProg" style="margin-top:14px"><div class="barra" style="background:#f1f2f4"><i id="prBarra" style="background:#EE4D2D"></i></div><div class="st" id="prSt" style="color:#374151"></div></div>' +
+          '<div class="est" id="prRes"></div>' +
+          '<div class="kpis" style="grid-template-columns:repeat(3,1fr)"><div class="k"><b id="prK1">—</b><span>Picking nesta hora (pessoas)</span></div><div class="k"><b id="prK2">—</b><span>Checking nesta hora (pessoas)</span></div><div class="k d"><b id="prK3">—</b><span>Última atualização</span></div></div>' +
+          '<h4><span class="n">2</span>Puxar um dia inteiro (ex.: ontem)</h4>' +
+          '<div class="prl"><input type="date" id="prDia"><button class="btn l" id="prDiaGo">📥 Mandar esse dia pra planilha</button></div>' +
+          '<div class="dica">💡 O automático roda enquanto esta aba do WMS estiver aberta (pode minimizar o painel e usar outras abas). Fechou o Chrome ou o PC dormiu? Ao abrir de novo ele continua sozinho e completa as horas que faltaram (últimas 24 h).</div></div>' +
+        '<div class="card"><h4>Conexão com a planilha</h4>' +
+          '<label>Link do app da planilha (termina em /exec)</label><input class="campo" id="prUrl" placeholder="https://script.google.com/macros/s/…/exec">' +
+          '<label>Token (menu 📈 Produtividade → Ver token)</label><input class="campo" id="prTok" placeholder="token da planilha">' +
+          '<label>Seu e-mail do WMS</label><input class="campo" id="prEmail" placeholder="voce@shopee.com">' +
+          '<div class="prl"><button class="btn l" id="prSalvar">Salvar</button><button class="btn" id="prTeste">🧪 Testar envio</button></div>' +
+          '<div class="est" id="prCx"></div>' +
+          '<div class="dica">A meta é calculada na planilha: meta cheia (Picking 210 · Checking 230) × % da LC. Quem está em <b>sinergia</b> usa a meta de <b>LC0</b> (45%). Dá pra mudar tudo na aba <b>Config</b> da planilha.</div></div></div>' +
       '</section>' +
       '<section class="view" id="v-config"><h1>Configurações</h1><p class="sub">Ficam salvas neste navegador.</p><div class="card" style="max-width:560px">' +
         '<h3>On-Hand</h3><label>Zonas para remover (uma por linha)</label><textarea id="zonas"></textarea>' +
@@ -957,6 +979,130 @@
     b.disabled = false; b.textContent = '⚖️ Buscar Net Weight';
   };
   $('nwBaixar').onclick = function () { if (nwBlob) baixarBlob(nwBlob, nwNome); };
+
+  /* ===================== PRODUTIVIDADE HORA A HORA (dashboard do WMS -> Google Sheets) ===================== */
+  var PROD_API = '/mgmt/api/wms_pc/forward_wms_be/api/v2/openapi/mgmt/workspace/pc/data_wms__warehouse_operation_whs__outbound_productivity_info_ri';
+  var PROD_TIPOS = [{ t: 40, nome: 'Picking' }, { t: 41, nome: 'Checking' }];
+  var H = 3600000, prRodando = false, prProx = 0;
+  function p2(n) { return String(n).padStart(2, '0'); }
+  function diaTxt(d) { return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
+  function prEmailAuto() {
+    if (cfg.prodEmail) return cfg.prodEmail;
+    var achou = '';
+    [localStorage, sessionStorage].forEach(function (st) { try { for (var i = 0; i < st.length && !achou; i++) { var k = st.key(i); if (k === CHAVE) continue; var m = String(st.getItem(k) || '').match(/[a-z0-9._-]+@shopee\.com/i); if (m) achou = m[0].toLowerCase(); } } catch (e) {} });
+    return achou;
+  }
+  async function prApi(corpo) {
+    var r = await fetch(PROD_API, { method: 'POST', credentials: 'include', headers: { 'accept': 'application/json, text/plain, */*', 'content-type': 'application/json', 'x-csrftoken': csrf(), 'x-sbs-offline-upgrade': '1' }, body: JSON.stringify(corpo) });
+    var j; try { j = await r.json(); } catch (e) { throw new Error('Sessão do WMS expirou. Atualize a página (F5) e faça login — o automático volta sozinho.'); }
+    if (j.retcode !== 0) throw new Error('WMS: ' + (j.message || j.retcode));
+    return j.data || {};
+  }
+  // todas as pessoas de 1 processo em 1 hora (o WMS devolve de 20 em 20)
+  async function prHora(tipo, ini) {
+    var vistos = {}, lista = [], pag = 1, total = 1;
+    while (lista.length < total && pag <= 40) {
+      var d, tent = 0;
+      while (true) {
+        try { d = await prApi({ from_time: ini / 1000, to_time: ini / 1000 + 3599, task_type: tipo.t, dim_type: 'individual', query_column: 'item_count', order_by_column_key: '', order_type: 'desc', staff_email: '', time_interval: 3600, pageno: pag, count: 20, department_id_list: '', user_email: prEmailAuto() }); break; }
+        catch (e) { if (/Sessão/.test(e.message) || ++tent >= 3) throw e; await esperar(2000 * tent); }
+      }
+      var l = d.list || []; total = d.total || 0;
+      l.forEach(function (p) { var em = String(p.staff_email || '').toLowerCase(); if (em && !vistos[em]) { vistos[em] = 1; lista.push(p); } });
+      if (!l.length) break; pag++;
+    }
+    return lista;
+  }
+  async function prEnviar(obj) {
+    obj.token = cfg.prodTok; obj.quem = prEmailAuto();
+    var corpo = JSON.stringify(obj), app = String(window.__painelApp || '');
+    if (temApp && /^ext-/.test(app) && !menorV(app.slice(4), '1.1.0')) {   // extensão nova: envia e confirma a resposta
+      var r = await ponte('planilha', { url: cfg.prodUrl, corpo: corpo }), j;
+      try { j = JSON.parse(r.texto); } catch (e) { throw new Error('A planilha não respondeu como esperado (HTTP ' + r.status + '). Confira o link e se o app foi implantado com "Executar como: eu".'); }
+      if (!j.ok) throw new Error('Planilha: ' + j.erro);
+      return true;
+    }
+    await fetch(cfg.prodUrl, { method: 'POST', mode: 'no-cors', credentials: 'include', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: corpo });
+    return false;   // sem a extensão nova não dá pra ler a resposta (enviado "às cegas")
+  }
+  function menorV(a, b) { a = a.split('.').map(Number); b = b.split('.').map(Number); for (var i = 0; i < 3; i++) { if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) < (b[i] || 0); } return false; }
+  function prMsg(id, t, tipo) { var e = $(id); e.className = 'est on ' + tipo; e.textContent = t; }
+
+  async function prCiclo(dia) {
+    if (prRodando) return; prRodando = true;
+    $('prAgora').disabled = $('prDiaGo').disabled = true;
+    try {
+      if (!cfg.prodUrl || !cfg.prodTok) throw new Error('Preencha o link do app da planilha e o token (quadro da direita) e clique Salvar.');
+      var agora = Date.now(), feitas = cfg.prodFeitas || {}, inicios = [];
+      if (dia) { var pz = dia.split('-').map(Number); for (var h = 0; h < 24; h++) { var t = new Date(pz[0], pz[1] - 1, pz[2], h).getTime(); if (t <= agora) inicios.push(t); } }
+      else {
+        var atual = new Date(); atual.setMinutes(0, 0, 0);
+        for (var k = 23; k >= 0; k--) { var t2 = atual.getTime() - k * H, d2 = new Date(t2); if (!feitas[diaTxt(d2) + ' ' + d2.getHours()]) inicios.push(t2); }
+      }
+      var jobs = []; inicios.forEach(function (t) { PROD_TIPOS.forEach(function (tp) { jobs.push({ t: t, tipo: tp }); }); });
+      var linhas = [], horas = [], feitos = 0, ix = 0, contAtual = {};
+      $('prProg').classList.add('on');
+      async function trab() {
+        while (ix < jobs.length) {
+          var jb = jobs[ix++], d = new Date(jb.t), dTxt = diaTxt(d), hr = d.getHours();
+          var pessoas = await prHora(jb.tipo, jb.t);
+          horas.push({ data: dTxt, hora: hr, processo: jb.tipo.nome });
+          pessoas.forEach(function (p) { linhas.push([dTxt, hr, jb.tipo.nome, String(p.staff_email || '').toLowerCase(), p.local_staff_name || p.staff_name || '', Number(p.sum_count) || 0, Number(p.man_hour) || 0]); });
+          if (agora - jb.t < H) contAtual[jb.tipo.nome] = pessoas.length;
+          feitos++;
+          $('prBarra').style.width = Math.round(100 * feitos / jobs.length) + '%';
+          $('prSt').textContent = 'Lendo o WMS: ' + feitos + ' de ' + jobs.length + ' (hora × processo)…';
+        }
+      }
+      await Promise.all([trab(), trab(), trab()]);
+      $('prSt').textContent = 'Mandando ' + fmt(linhas.length) + ' linhas pra planilha…';
+      var conf = await prEnviar({ horas: horas, linhas: linhas });
+      // hora fechada há mais de 15 min não precisa puxar de novo
+      inicios.forEach(function (t) { if (agora >= t + H + 15 * 60000) { var d = new Date(t); feitas[diaTxt(d) + ' ' + d.getHours()] = 1; } });
+      Object.keys(feitas).forEach(function (k) { if (k < diaTxt(new Date(agora - 3 * 86400000))) delete feitas[k]; });
+      cfg.prodFeitas = feitas; cfg.prodUlt = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); salvarCfg();
+      if (contAtual.Picking !== undefined) $('prK1').textContent = fmt(contAtual.Picking);
+      if (contAtual.Checking !== undefined) $('prK2').textContent = fmt(contAtual.Checking);
+      $('prK3').textContent = cfg.prodUlt;
+      prMsg('prRes', (conf ? '✅ ' : '📤 ') + (dia ? 'Dia ' + dia.split('-').reverse().join('/') + ': ' : '') + fmt(inicios.length) + ' hora(s) × Picking/Checking, ' + fmt(linhas.length) + ' linhas ' + (conf ? 'gravadas na planilha.' : 'enviadas (confira a aba Log da planilha).'), conf ? 'ok' : 'vai');
+      $('pilSt').textContent = cfg.prodAuto ? '· produtividade ' + cfg.prodUlt : '';
+      log('📈 Produtividade: ' + inicios.length + ' h, ' + linhas.length + ' linhas → planilha', 'ok');
+    } catch (e) {
+      prMsg('prRes', '❌ ' + e.message, 'er'); $('pilSt').textContent = '· produtividade: erro'; log('📈 Produtividade: ' + e.message, 'er');
+    } finally {
+      prRodando = false; $('prAgora').disabled = $('prDiaGo').disabled = false;
+      $('prProg').classList.remove('on'); $('prBarra').style.width = '0';
+    }
+  }
+  function prPintarAuto() {
+    var b = $('prAuto'); b.textContent = cfg.prodAuto ? '⏸️ Automático LIGADO — clique para desligar' : '▶️ Ligar automático'; b.classList.toggle('off', !!cfg.prodAuto);
+  }
+  $('prUrl').value = cfg.prodUrl || ''; $('prTok').value = cfg.prodTok || ''; $('prEmail').value = prEmailAuto();
+  $('prMin').value = String(cfg.prodMin || 10); $('prK3').textContent = cfg.prodUlt || '—';
+  var ontem = new Date(Date.now() - 86400000); $('prDia').value = diaTxt(ontem);
+  $('prSalvar').onclick = function () {
+    var u = $('prUrl').value.trim();
+    if (u && !/^https:\/\/script\.google\.com\/.+\/exec$/.test(u)) { prMsg('prCx', 'O link tem que começar com https://script.google.com/ e terminar em /exec (é o "URL do app da Web" da implantação).', 'er'); return; }
+    cfg.prodUrl = u; cfg.prodTok = $('prTok').value.trim(); cfg.prodEmail = $('prEmail').value.trim().toLowerCase(); salvarCfg();
+    prMsg('prCx', 'Salvo! Agora clique em 🧪 Testar envio.', 'ok');
+  };
+  $('prTeste').onclick = async function () {
+    $('prSalvar').onclick(); if (!cfg.prodUrl) return;
+    prMsg('prCx', 'Enviando teste…', 'vai');
+    try { var conf = await prEnviar({ teste: true }); prMsg('prCx', conf ? '✅ Planilha conectada! Pode ligar o automático.' : '📤 Teste enviado. Abra a aba Log da planilha: se apareceu "TESTE — Painel Qualidade conectado", está tudo certo.', conf ? 'ok' : 'vai'); }
+    catch (e) { prMsg('prCx', '❌ ' + e.message, 'er'); }
+  };
+  $('prMin').onchange = function () { cfg.prodMin = +this.value || 10; salvarCfg(); prProx = Date.now() + cfg.prodMin * 60000; };
+  $('prAgora').onclick = function () { prCiclo(); };
+  $('prDiaGo').onclick = function () { if ($('prDia').value) prCiclo($('prDia').value); };
+  $('prAuto').onclick = function () {
+    cfg.prodAuto = !cfg.prodAuto; salvarCfg(); prPintarAuto();
+    if (cfg.prodAuto) { prProx = 0; prTique(); } else $('pilSt').textContent = '';
+  };
+  function prTique() { if (cfg.prodAuto && !prRodando && Date.now() >= prProx && (location.hostname.indexOf('wms.') === 0 || window.__PAINEL_TESTE__)) { prProx = Date.now() + (cfg.prodMin || 10) * 60000; prCiclo(); } }
+  prPintarAuto();
+  setInterval(prTique, 30000);
+  if (cfg.prodAuto) setTimeout(prTique, 15000);
 
   /* ===================== IMPRIMIR ETIQUETA (Print Tool do WMS, imprimindo pelo Chrome) ===================== */
   // Códigos tirados do próprio WMS (Print Tool). Tipos novos podem ser lidos da tela do Print Tool (botão "Buscar mais").
