@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '1.15.0';
+  var VERSAO = '1.16.0';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   var ID = 'painel-qualidade-raiz';
   var ZONAS_PADRAO = ['AV', 'D', 'DEM', 'EXZO', 'MI', 'MO', 'OS', 'RO', 'TS', 'RTS'];
@@ -23,6 +23,9 @@
   var cfg = { zonas: ZONAS_PADRAO.slice(), dup: true, cubMin: 150, cubMax: 230, ohLotes: true, ohMax: 230 };
   try { var salvo = JSON.parse(localStorage.getItem(CHAVE) || 'null'); if (salvo) for (var k in salvo) cfg[k] = salvo[k]; } catch (e) {}
   function salvarCfg() { try { localStorage.setItem(CHAVE, JSON.stringify(cfg)); } catch (e) {} }
+  // link do app da planilha "Produtividade Hora a Hora PE" (só contas Shopee acessam). O token NÃO fica aqui: cada um cola uma vez e fica salvo no navegador.
+  var PROD_URL_PADRAO = 'https://script.google.com/a/macros/shopee.com/s/AKfycbzTXzz0FrfyHDX8hthwBAzNt4PWUlFqAvyuMLliHy1OyRB8T25WZXqfmWoGxL0SFPDoMw/exec';
+  if (!cfg.prodUrl) cfg.prodUrl = PROD_URL_PADRAO;
 
   /* ===================== ZIP (ler e escrever) ===================== */
   function inflar(u8) { return new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer().then(function (b) { return new Uint8Array(b); }); }
@@ -1081,7 +1084,7 @@
   $('prMin').value = String(cfg.prodMin || 10); $('prK3').textContent = cfg.prodUlt || '—';
   var ontem = new Date(Date.now() - 86400000); $('prDia').value = diaTxt(ontem);
   $('prSalvar').onclick = function () {
-    var u = $('prUrl').value.trim();
+    var u = $('prUrl').value.trim() || PROD_URL_PADRAO;
     if (u && !/^https:\/\/script\.google\.com\/.+\/exec$/.test(u)) { prMsg('prCx', 'O link tem que começar com https://script.google.com/ e terminar em /exec (é o "URL do app da Web" da implantação).', 'er'); return; }
     cfg.prodUrl = u; cfg.prodTok = $('prTok').value.trim(); cfg.prodEmail = $('prEmail').value.trim().toLowerCase(); salvarCfg();
     prMsg('prCx', 'Salvo! Agora clique em 🧪 Testar envio.', 'ok');
