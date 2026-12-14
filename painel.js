@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '1.16.0';
+  var VERSAO = '1.17.0';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   var ID = 'painel-qualidade-raiz';
   var ZONAS_PADRAO = ['AV', 'D', 'DEM', 'EXZO', 'MI', 'MO', 'OS', 'RO', 'TS', 'RTS'];
@@ -220,13 +220,14 @@
       ['xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' + abas.map(function (a, i) { return '<sheet name="' + escX(a.nome).slice(0, 31) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'; }).join('') + '</sheets>' + (piv.length ? '<pivotCaches>' + piv.map(function (_, k) { return '<pivotCache cacheId="' + (k + 1) + '" r:id="rIdP' + (k + 1) + '"/>'; }).join('') + '</pivotCaches>' : '') + '</workbook>'],
       ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + abas.map(function (_, i) { return '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>'; }).join('') + '<Relationship Id="rId' + (abas.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' + piv.map(function (_, k) { return '<Relationship Id="rIdP' + (k + 1) + '" Type="' + R + 'pivotCacheDefinition" Target="pivotCache/pivotCacheDefinition' + (k + 1) + '.xml"/>'; }).join('') + '</Relationships>'],
       ['xl/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+        '<numFmts count="1"><numFmt numFmtId="164" formatCode="dd/mm/yyyy hh:mm:ss"/></numFmts>' +
         '<fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><u/><sz val="11"/><color rgb="FF1155CC"/><name val="Calibri"/></font></fonts>' +
         '<fills count="10"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEE4D2D"/></patternFill></fill>' +
         CORES_LOTE.map(function (c) { return '<fill><patternFill patternType="solid"><fgColor rgb="FF' + c + '"/></patternFill></fill>'; }).join('') +
         '<fill><patternFill patternType="solid"><fgColor rgb="FFE5E7EB"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs>' +
-        '<cellXfs count="12"><xf xfId="0"/><xf xfId="0" fontId="1" fillId="2" applyFont="1" applyFill="1"/>' +
+        '<cellXfs count="14"><xf xfId="0"/><xf xfId="0" fontId="1" fillId="2" applyFont="1" applyFill="1"/>' +
         CORES_LOTE.map(function (_, i) { return '<xf xfId="0" fillId="' + (3 + i) + '" applyFill="1"/>'; }).join('') +
-        '<xf xfId="0" fontId="2" applyFont="1"/><xf xfId="0" fontId="2" fillId="9" applyFont="1" applyFill="1"/><xf xfId="0" fontId="3" applyFont="1"/><xf xfId="0" fontId="2" fillId="2" applyFont="1" applyFill="1"/></cellXfs>' +
+        '<xf xfId="0" fontId="2" applyFont="1"/><xf xfId="0" fontId="2" fillId="9" applyFont="1" applyFill="1"/><xf xfId="0" fontId="3" applyFont="1"/><xf xfId="0" fontId="2" fillId="2" applyFont="1" applyFill="1"/><xf xfId="0" numFmtId="164" applyNumberFormat="1"/><xf xfId="0" numFmtId="10" applyNumberFormat="1"/></cellXfs>' +
         '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles><dxfs count="' + CORES_LOTE.length + '">' + CORES_LOTE.map(function (c) { return '<dxf><fill><patternFill patternType="solid"><fgColor rgb="FF' + c + '"/><bgColor rgb="FF' + c + '"/></patternFill></fill></dxf>'; }).join('') + '</dxfs></styleSheet>']
     ];
     var entradas = [];
@@ -621,6 +622,7 @@
       '<button class="mi" data-v="etq">🏷️ Imprimir etiqueta</button>' +
       '<button class="mi" data-v="nw">⚖️ Net Weight</button>' +
       '<button class="mi" data-v="prod">📈 Produtividade</button>' +
+      '<button class="mi" data-v="ret">↩️ Avaliados Returns</button>' +
       '<button class="mi" disabled title="Em breve">🔜 Próxima automação</button>' +
       '<div class="sec">Sistema</div><button class="mi" data-v="config">🛠️ Configurações</button>' +
       '<div class="rod">v' + VERSAO + (temApp ? (String(window.__painelApp).indexOf('ext-') === 0 ? ' · extensão ✓' : ' · app ✓') : '') + ' · roda com o seu login<button class="voltar" id="fechar">— Minimizar</button></div>' +
@@ -723,6 +725,22 @@
           '<div class="prl"><button class="btn l" id="prSalvar">Salvar</button><button class="btn" id="prTeste">🧪 Testar envio</button></div>' +
           '<div class="est" id="prCx"></div>' +
           '<div class="dica">A meta é calculada na planilha: meta cheia (Picking 210 · Checking 230) × % da LC. Quem está em <b>sinergia</b> usa a meta de <b>LC0</b> (45%). Dá pra mudar tudo na aba <b>Config</b> da planilha.</div></div></div>' +
+      '</section>' +
+      '<section class="view" id="v-ret"><h1>Avaliados Returns (RFB)</h1><p class="sub">Puxa do WMS todas as avaliações de devolução (QC) do período — pela <b>data real da avaliação</b> — com BR, SKU, quantidade, quem avaliou e a decisão. Entrega a planilha nas colunas da base RFB e o resumo por semana.</p>' +
+        '<div class="eq"><div class="card">' +
+          '<h4><span class="n">1</span>Período</h4>' +
+          '<div class="prl"><input type="date" id="retDe"> até <input type="date" id="retAte"></div>' +
+          '<div class="prl"><button class="btn" data-ret="sem">Esta semana</button><button class="btn" data-ret="semp">Semana passada</button><button class="btn" data-ret="mes">Este mês</button></div>' +
+          '<h4><span class="n">2</span>Puxar</h4>' +
+          '<div class="linha"><button class="imp" id="retGo">↩️ Puxar avaliados Returns</button></div>' +
+          '<div class="prog" id="retProg" style="margin-top:14px"><div class="barra" style="background:#f1f2f4"><i id="retBarra" style="background:#EE4D2D"></i></div><div class="st" id="retSt" style="color:#374151"></div></div>' +
+          '<div class="kpis"><div class="k"><b id="retK1">—</b><span>Avaliações (QC concluídas)</span></div><div class="k"><b id="retK2">—</b><span>Linhas na base</span></div><div class="k d"><b id="retK3">—</b><span>% Retorno ao estoque</span></div><div class="k"><b id="retK4">—</b><span>Liquidate (salvados + descarte)</span></div></div>' +
+          '<div id="retRes" style="display:none;margin-top:16px"><div style="max-height:260px;overflow:auto" id="retTab"></div><h4 style="margin-top:14px">Avaliadores</h4><div class="chips" id="retAval"></div>' +
+          '<div class="prl"><button class="btn" id="retBaixar">⬇️ Baixar de novo</button></div></div></div>' +
+        '<div class="card"><h4>Salvados x Descarte (opcional)</h4>' +
+          '<div class="drop" id="retDrop">Arraste aqui o <b>RI ORDER REPORT</b> (.xlsx do Report Center)<br><small>ou clique para escolher</small></div><input type="file" id="retArq" accept=".xlsx,.csv,.zip" hidden>' +
+          '<div class="dica">A % de avaria só vem nesse relatório (coluna <b>Damage Percentage</b>). Com ele, cada Liquidate vira <b>Descarte</b> (avaria acima de 81%) ou <b>Salvados</b>. Exporte com data de criação desde o dia 1 do mês passado até hoje. Sem ele, os Liquidate saem como “Liquidate (sem %)”.</div>' +
+          '<div class="dica">📌 Colunas: DATA (data real, dd/mm/aaaa hh:mm:ss) · ORIGEM · BR · SKU · QUANTIDADE · REP · CONDIÇÃO · HANDOVER · SEMANA (ISO = WEEKNUM(data;21)) · % AVARIA · RI · QC TASK · CONFERIR. % Retorno = linhas Retorno ao estoque ÷ todas as linhas.</div></div></div>' +
       '</section>' +
       '<section class="view" id="v-config"><h1>Configurações</h1><p class="sub">Ficam salvas neste navegador.</p><div class="card" style="max-width:560px">' +
         '<h3>On-Hand</h3><label>Zonas para remover (uma por linha)</label><textarea id="zonas"></textarea>' +
@@ -1106,6 +1124,211 @@
   prPintarAuto();
   setInterval(prTique, 30000);
   if (cfg.prodAuto) setTimeout(prTique, 15000);
+
+  /* ===================== AVALIADOS RETURNS (QC de devolução → base RFB) ===================== */
+  // Fonte: API do WMS com o login de quem usa. 1) QC tasks do período (data REAL da avaliação)
+  // 2) BR (return_tn) de cada RI  3) SKU / qtd / decisão (follow_up 4 = Receive, 8 = Liquidate)
+  // % de avaria só vem no RI ORDER REPORT do Report Center → arquivo opcional, cruzado por BR + SKU.
+  var RT = '/api/apps/process/returninbound/';
+  var DESCARTE_ACIMA = 81;   // Liquidate com % de avaria acima disso = Descarte; senão Salvados
+  var retAvaria = null, retAvariaNome = '', retUltimo = null;
+  function retAviso(t, pct) { $('retProg').classList.add('on'); $('retSt').textContent = t; if (pct != null) $('retBarra').style.width = Math.min(100, pct) + '%'; }
+  async function retGet(caminho) {
+    for (var t = 1; ; t++) {
+      try { return await wms('GET', caminho); }
+      catch (e) { if (/Sessão|permiss|Permission/i.test(e.message) || t >= 3) throw e; await esperar(1500 * t); }
+    }
+  }
+  async function retPost(caminho, corpo) {
+    for (var t = 1; ; t++) {
+      try { return await wms('POST', caminho, corpo); }
+      catch (e) { if (/Sessão|permiss|Permission/i.test(e.message) || t >= 3) throw e; await esperar(1500 * t); }
+    }
+  }
+  async function emParalelo(itens, n, fn, prog) {
+    var i = 0, feitos = 0;
+    async function trab() { while (i < itens.length) { var k = i++; await fn(itens[k], k); feitos++; if (prog) prog(feitos, itens.length); } }
+    var ts = []; for (var w = 0; w < Math.min(n, itens.length); w++) ts.push(trab());
+    await Promise.all(ts);
+  }
+  // semana ISO (= WEEKNUM(data;21) do Sheets/Excel)
+  function semanaISO(d) {
+    var t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())), dia = t.getUTCDay() || 7;
+    t.setUTCDate(t.getUTCDate() + 4 - dia);
+    var ano1 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+    return Math.ceil(((t - ano1) / 86400000 + 1) / 7);
+  }
+  // horário de Recife (UTC-3, sem horário de verão) → número de data do Excel/Sheets
+  function serialRecife(unix) { return ((unix - 3 * 3600) / 86400 + 25569).toFixed(8); }
+  function dataRecife(unix) { return new Date((unix - 3 * 3600) * 1000 + new Date().getTimezoneOffset() * 60000); }
+  function txtData(d) { var p = function (n) { return String(n).padStart(2, '0'); }; return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()); }
+  function pctAvaria(v) {
+    var s = String(v == null ? '' : v).trim(); if (!s) return null;
+    var n = parseFloat(s.replace('%', '').replace(',', '.')); if (isNaN(n)) return null;
+    return /%/.test(s) || n > 1 ? n : n * 100;
+  }
+  // RI ORDER REPORT (Report Center) → mapa "BR|SKU" → maior % de avaria nas linhas Liquidate
+  async function retLerAvaria(nome, u8) {
+    var arqs = await lerArquivo(nome, u8), mapa = {}, n = 0;
+    arqs.forEach(function (a) {
+      var cab = a.cab.map(function (h) { return String(h).toLowerCase(); });
+      function col(re) { for (var i = 0; i < cab.length; i++) if (re.test(cab[i])) return i; return -1; }
+      var cTn = col(/return\s*tn|return\s*tracking/), cSku = col(/^sku\s*id$|^sku$/), cFol = col(/follow\s*up/), cDam = col(/damage\s*percent/);
+      if (cSku < 0) cSku = col(/sku/);
+      if (cTn < 0 || cSku < 0 || cDam < 0) throw new Error('Esse arquivo não parece o RI ORDER REPORT (precisa das colunas Return TN, SKU ID e Damage Percentage). Colunas achadas: ' + a.cab.slice(0, 12).join(', ') + '…');
+      a.linhas.forEach(function (l) {
+        if (cFol >= 0 && !/liquid/i.test(String(l[cFol] || ''))) return;
+        var p = pctAvaria(l[cDam]); if (p === null) return;
+        var k = String(l[cTn]).trim().toUpperCase() + '|' + String(l[cSku]).trim();
+        if (!(k in mapa) || p > mapa[k]) mapa[k] = p; n++;
+      });
+    });
+    return { mapa: mapa, linhas: n };
+  }
+
+  async function retPuxar(deIso, ateIso) {
+    var de = Math.floor(diaLocal(deIso).getTime() / 1000), ate = Math.floor(diaLocal(ateIso, true).getTime() / 1000);
+    if (ate < de) throw new Error('A data final é antes da inicial.');
+    // 1) QC tasks, dia a dia (o WMS devolve de 200 em 200)
+    var tasks = {}, dias = [];
+    for (var t0 = de; t0 <= ate; t0 += 86400) dias.push([t0, Math.min(t0 + 86399, ate)]);
+    for (var di = 0; di < dias.length; di++) {
+      var pag = 1, total = 1, vistos = 0;
+      while (vistos < total && pag <= 50) {
+        var d = await retGet(RT + 'taskcenter/qctask/search_qc_task?ctime_from=' + dias[di][0] + '&ctime_to=' + dias[di][1] + '&pageno=' + pag + '&count=200&task_type=2');
+        var l = d.list || []; total = d.total || 0; vistos += l.length;
+        l.forEach(function (x) { tasks[x.task_id] = x; });
+        if (!l.length) break; pag++;
+      }
+      retAviso('Buscando avaliações… dia ' + (di + 1) + ' de ' + dias.length + ' (' + fmt(Object.keys(tasks).length) + ' QC tasks)', 5 + 20 * (di + 1) / dias.length);
+    }
+    var lista = Object.keys(tasks).map(function (k) { return tasks[k]; });
+    var concluidas = lista.filter(function (x) { return x.task_status === 80; }), abertas = lista.length - concluidas.length;
+    if (!concluidas.length) throw new Error('Nenhuma avaliação concluída nesse período.');
+    // 2) BR de cada RI, de 100 em 100
+    var ris = Array.from(new Set(concluidas.map(function (x) { return x.associated_order; }).filter(Boolean))), br = {};
+    for (var i = 0; i < ris.length; i += 100) {
+      var a = await retPost(RT + 'riasn/search_asn', { sort_field: '', sort_type: 'asc', pageno: 1, count: 100, inbound_id_list: ris.slice(i, i + 100) });
+      (a.list || []).forEach(function (x) { br[x.inbound_id] = x.return_tn || ''; });
+      retAviso('Buscando os BRs… ' + Math.min(i + 100, ris.length) + ' de ' + ris.length, 25 + 10 * Math.min(i + 100, ris.length) / ris.length);
+    }
+    // 3) SKU / quantidade / decisão de cada RI
+    var skus = {}, falhas = [];
+    await emParalelo(ris, 6, async function (ri) {
+      var tudo = [], pg = 1;
+      try {
+        while (pg <= 10) {
+          var s = await retGet(RT + 'riasn/search_asn_sku?pageno=' + pg + '&count=50&inbound_id=' + encodeURIComponent(ri));
+          var l = s.list || []; tudo = tudo.concat(l);
+          if (l.length < 50) break; pg++;
+        }
+      } catch (e) { if (/Sessão/.test(e.message)) throw e; falhas.push(ri); }
+      skus[ri] = tudo;
+    }, function (f, n) { retAviso('Lendo SKU e decisão de cada BR… ' + fmt(f) + ' de ' + fmt(n), 35 + 60 * f / n); });
+    // linhas no formato da base RFB (uma por SKU × decisão)
+    var porRi = {};
+    concluidas.forEach(function (x) { if (!porRi[x.associated_order] || x.ctime > porRi[x.associated_order].ctime) porRi[x.associated_order] = x; });
+    var linhas = [];
+    ris.forEach(function (ri) {
+      var qc = porRi[ri], tn = br[ri] || '', rep = String(qc.operator || qc.created_by || '').split('@')[0];
+      var lst = skus[ri] || [];
+      if (!lst.length) linhas.push({ t: qc.ctime, tn: tn, sku: '', qtd: '', rep: rep, cond: 'Sem decisão', pct: null, ri: ri, qc: qc.task_id, obs: falhas.indexOf(ri) >= 0 ? 'não consegui ler os SKUs no WMS' : 'RI sem SKU' });
+      lst.forEach(function (s) {
+        var fl = (s.follow_list && s.follow_list.length) ? s.follow_list : [{ follow_up: null, item_qty: s.expected_count }];
+        fl.forEach(function (f) {
+          var cond, pct = null, obs = '';
+          if (f.follow_up === 4) cond = 'Retorno ao estoque';
+          else if (f.follow_up === 8) {
+            var k = tn.toUpperCase() + '|' + s.sku_id;
+            pct = retAvaria && (k in retAvaria) ? retAvaria[k] : null;
+            if (pct !== null) cond = pct > DESCARTE_ACIMA ? 'Descarte' : 'Salvados';
+            else if (retAvaria) { cond = 'Salvados'; obs = 'Liquidate sem % de avaria no RI Order Report — conferir'; }
+            else { cond = 'Liquidate (sem %)'; obs = 'importe o RI Order Report para separar Salvados x Descarte'; }
+          } else { cond = 'Sem decisão'; obs = f.follow_up == null ? '' : 'follow_up ' + f.follow_up; }
+          linhas.push({ t: qc.ctime, tn: tn, sku: s.sku_id, qtd: f.item_qty != null ? f.item_qty : '', rep: rep, cond: cond, pct: pct, ri: ri, qc: qc.task_id, obs: obs });
+        });
+      });
+    });
+    linhas.sort(function (a, b) { return a.t - b.t; });
+    linhas.forEach(function (l) { l.sem = semanaISO(dataRecife(l.t)); });
+    return { linhas: linhas, tasks: concluidas.length, abertas: abertas, ris: ris.length, falhas: falhas.length };
+  }
+  function retResumo(linhas) {
+    var sem = {}, rep = {};
+    function soma(o, k) { if (!o[k]) o[k] = { linhas: 0, ret: 0, salv: 0, desc: 0, liq: 0, sem: 0 }; return o[k]; }
+    linhas.forEach(function (l) {
+      [soma(sem, l.sem), soma(rep, l.rep)].forEach(function (x) {
+        x.linhas++;
+        if (l.cond === 'Retorno ao estoque') x.ret++; else if (l.cond === 'Salvados') x.salv++; else if (l.cond === 'Descarte') x.desc++;
+        else if (/^Liquidate/.test(l.cond)) x.liq++; else x.sem++;
+      });
+    });
+    return { sem: sem, rep: rep };
+  }
+  function pctTxt(a, b) { return b ? (100 * a / b).toFixed(1).replace('.', ',') + '%' : '—'; }
+  async function retGerar(r, deIso, ateIso) {
+    var cab = ['DATA', 'ORIGEM', 'BR', 'SKU', 'QUANTIDADE', 'REP', 'CONDIÇÃO', 'HANDOVER', 'SEMANA', '% AVARIA', 'RI', 'QC TASK', 'CONFERIR'];
+    var ls = r.linhas.map(function (l) { return [serialRecife(l.t), { f: '"FAILED DELIVED "', v: 'FAILED DELIVED ' }, l.tn, l.sku, l.qtd, l.rep, l.cond, '', l.sem, l.pct === null ? '' : (l.pct / 100).toFixed(4), l.ri, l.qc, l.obs]; });
+    var rs = retResumo(r.linhas);
+    var semL = Object.keys(rs.sem).sort(function (a, b) { return a - b; }).map(function (k) { var x = rs.sem[k]; return ['W' + k, x.linhas, x.ret, x.salv, x.desc, x.liq, x.sem, pctTxt(x.ret, x.linhas)]; });
+    var repL = Object.keys(rs.rep).sort(function (a, b) { return rs.rep[b].linhas - rs.rep[a].linhas; }).map(function (k) { var x = rs.rep[k]; return [k, x.linhas, x.ret, x.salv, x.desc, x.liq, x.sem, pctTxt(x.ret, x.linhas)]; });
+    var cabR = ['Semana', 'Linhas', 'Retorno ao estoque', 'Salvados', 'Descarte', 'Liquidate sem %', 'Sem decisão', '% Retorno'];
+    return gerarXLSX([
+      { nome: 'Base RFB', cab: cab, linhas: ls, op: { estiloCel: function (i, j) { return j === 0 ? 12 : j === 9 ? 13 : 0; } } },
+      { nome: 'Resumo semanal', cab: cabR, linhas: semL },
+      { nome: 'Por avaliador', cab: ['Avaliador'].concat(cabR.slice(1)), linhas: repL }
+    ]);
+  }
+  function retMostrar(r) {
+    var rs = retResumo(r.linhas), tot = { linhas: 0, ret: 0, salv: 0, desc: 0, liq: 0, sem: 0 };
+    Object.keys(rs.sem).forEach(function (k) { Object.keys(tot).forEach(function (c) { tot[c] += rs.sem[k][c]; }); });
+    $('retK1').textContent = fmt(r.tasks); $('retK2').textContent = fmt(tot.linhas); $('retK3').textContent = pctTxt(tot.ret, tot.linhas); $('retK4').textContent = fmt(tot.salv + tot.desc + tot.liq);
+    var linha = function (nome, x) { return '<tr><td><b>' + escH(nome) + '</b></td><td class="n">' + fmt(x.linhas) + '</td><td class="n">' + fmt(x.ret) + '</td><td class="n">' + fmt(x.salv) + '</td><td class="n">' + fmt(x.desc) + '</td>' + (tot.liq ? '<td class="n">' + fmt(x.liq) + '</td>' : '') + '<td class="n">' + fmt(x.sem) + '</td><td class="n"><b>' + pctTxt(x.ret, x.linhas) + '</b></td></tr>'; };
+    var th = '<tr><th>Semana</th><th>Linhas</th><th>Retorno</th><th>Salvados</th><th>Descarte</th>' + (tot.liq ? '<th>Liquidate sem %</th>' : '') + '<th>Sem decisão</th><th>% Retorno</th></tr>';
+    $('retTab').innerHTML = '<table class="tb">' + th + Object.keys(rs.sem).sort(function (a, b) { return a - b; }).map(function (k) { return linha('W' + k, rs.sem[k]); }).join('') + linha('Total', tot) + '</table>';
+    $('retAval').innerHTML = Object.keys(rs.rep).sort(function (a, b) { return rs.rep[b].linhas - rs.rep[a].linhas; }).map(function (k) { return '<span class="chip">' + escH(k) + ' · ' + fmt(rs.rep[k].linhas) + '</span>'; }).join(' ');
+    $('retRes').style.display = 'block';
+  }
+  function retAtalho(q) {
+    var h = new Date(), de = new Date(h), ate = new Date(h), dia = h.getDay() || 7;
+    if (q === 'sem') de.setDate(h.getDate() - dia + 1);
+    else if (q === 'semp') { de.setDate(h.getDate() - dia - 6); ate.setDate(h.getDate() - dia); }
+    else if (q === 'mes') de.setDate(1);
+    $('retDe').value = isoDia(de); $('retAte').value = isoDia(ate);
+  }
+  raiz.querySelectorAll('[data-ret]').forEach(function (b) { b.onclick = function () { retAtalho(b.dataset.ret); }; });
+  retAtalho('mes');
+  function retArquivo(f) {
+    if (!f) return;
+    $('retDrop').textContent = 'Lendo ' + f.name + '…';
+    f.arrayBuffer().then(function (b) { return retLerAvaria(f.name, new Uint8Array(b)); }).then(function (x) {
+      retAvaria = x.mapa; retAvariaNome = f.name;
+      $('retDrop').innerHTML = '✅ <b>' + escH(f.name) + '</b><br><small>' + fmt(Object.keys(x.mapa).length) + ' BR+SKU com % de avaria (Liquidate) · clique para trocar</small>';
+    }).catch(function (e) { retAvaria = null; $('retDrop').innerHTML = '❌ ' + escH(e.message) + '<br><small>clique para escolher outro</small>'; });
+  }
+  $('retDrop').onclick = function () { $('retArq').click(); };
+  $('retArq').onchange = function () { retArquivo(this.files[0]); this.value = ''; };
+  $('retDrop').ondragover = function (e) { e.preventDefault(); this.classList.add('hv'); };
+  $('retDrop').ondragleave = function () { this.classList.remove('hv'); };
+  $('retDrop').ondrop = function (e) { e.preventDefault(); this.classList.remove('hv'); retArquivo(e.dataTransfer.files[0]); };
+  $('retGo').onclick = async function () {
+    var b = this, de = $('retDe').value, ate = $('retAte').value;
+    if (!de || !ate) { retAviso('Escolha as datas.', 0); return; }
+    b.disabled = true; $('retRes').style.display = 'none';
+    try {
+      retAviso('Começando…', 2);
+      var r = await retPuxar(de, ate);
+      retAviso('Montando a planilha…', 97);
+      var nome = 'Avaliados Returns PE ' + ddmm(de) + (de !== ate ? ' a ' + ddmm(ate) : '') + '.xlsx';
+      var blob = await retGerar(r, de, ate);
+      retUltimo = { blob: blob, nome: nome };
+      baixarBlob(blob, nome);
+      retMostrar(r);
+      retAviso('✅ Pronto: ' + fmt(r.tasks) + ' avaliações → ' + fmt(r.linhas.length) + ' linhas' + (r.abertas ? ' · ' + r.abertas + ' QC ainda abertas (fora)' : '') + (r.falhas ? ' · ⚠️ ' + r.falhas + ' RIs não leram (veja CONFERIR)' : '') + (retAvaria ? '' : ' · sem RI Order Report: Liquidate ficou sem Salvados/Descarte'), 100);
+    } catch (e) { retAviso('❌ ' + e.message, 0); }
+    b.disabled = false;
+  };
+  $('retBaixar').onclick = function () { if (retUltimo) baixarBlob(retUltimo.blob, retUltimo.nome); };
 
   /* ===================== IMPRIMIR ETIQUETA (Print Tool do WMS, imprimindo pelo Chrome) ===================== */
   // Códigos tirados do próprio WMS (Print Tool). Tipos novos podem ser lidos da tela do Print Tool (botão "Buscar mais").
