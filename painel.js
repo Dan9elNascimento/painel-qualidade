@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '1.17.0';
+  var VERSAO = '1.18.0';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   var ID = 'painel-qualidade-raiz';
   var ZONAS_PADRAO = ['AV', 'D', 'DEM', 'EXZO', 'MI', 'MO', 'OS', 'RO', 'TS', 'RTS'];
@@ -610,6 +610,54 @@
     '@container (max-width:860px){.eq{grid-template-columns:1fr}}' +
     '.tb{width:100%;border-collapse:collapse;font-size:13px}.tb th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#6b7280;padding:8px;border-bottom:1px solid #e5e7eb;position:sticky;top:0;background:#fff}.tb td{padding:8px;border-bottom:1px solid #f1f2f4}.tb td.n{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.tb tr.er td{color:#b42318}.tbw{max-height:340px;overflow:auto;margin-top:6px}' +
     '.campo{width:100%;box-sizing:border-box;border:1.5px solid #e5e7eb;border-radius:12px;padding:11px 12px;font-size:14px;background:#fff}.campo:focus{outline:none;border-color:#EE4D2D}.prl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}.prl select,.prl input{border:1.5px solid #e5e7eb;border-radius:10px;padding:9px 10px;font-size:13px;background:#fff}.imp.off{background:#1f2328;box-shadow:none}.dica{font-size:12px;color:#6b7280;line-height:1.55;margin-top:12px}' +
+    '*{font-family:"Inter","Segoe UI Variable Text","Segoe UI",Roboto,system-ui,Arial,sans-serif}' +
+    '.app{background:radial-gradient(900px 420px at 100% -10%,rgba(238,77,45,.07),transparent 60%),#f6f7fb;color:#111827}' +
+    '.app.janela{border-radius:16px;border:1px solid rgba(255,255,255,.08);box-shadow:0 30px 80px rgba(0,0,0,.45)}' +
+    '.barra-t{background:linear-gradient(90deg,#101217,#171a21);border-bottom:1px solid rgba(255,255,255,.05)}' +
+    '.barra-t b{letter-spacing:.01em}.barra-t b small{background:rgba(255,255,255,.08);color:#c9ced6;border-radius:999px;padding:2px 8px;font-size:11px}' +
+    '.wb{border-radius:9px;transition:background .15s,color .15s}' +
+    'aside{width:244px;background:linear-gradient(180deg,#14161c 0%,#191c24 100%);border-right:1px solid rgba(255,255,255,.04);padding:20px 14px;gap:2px}' +
+    '.logo{padding:4px 8px 22px;font-size:15px;letter-spacing:.01em}.logo span{width:40px;height:40px;border-radius:13px;background:linear-gradient(135deg,#EE4D2D,#ff8a50);box-shadow:0 8px 22px rgba(238,77,45,.45);font-size:19px}' +
+    '.logo small{color:#8d95a1;margin-top:2px}' +
+    '.sec{font-size:10.5px;letter-spacing:.12em;color:#6b7380;padding:14px 12px 8px;font-weight:600}' +
+    '.mi{position:relative;padding:10px 12px;border-radius:12px;color:#c3c9d2;font-size:13.5px;transition:background .15s,color .15s,transform .15s}' +
+    '.mi:hover{background:rgba(255,255,255,.06);color:#fff;transform:translateX(2px)}' +
+    '.mi.on{background:linear-gradient(90deg,#EE4D2D,#ff7a45);color:#fff;box-shadow:0 8px 20px rgba(238,77,45,.35);transform:none}' +
+    '.mi.on::before{content:"";position:absolute;left:-14px;top:8px;bottom:8px;width:4px;border-radius:0 4px 4px 0;background:#ff8a50}' +
+    '.rod{color:#6b7380;border-top:1px solid rgba(255,255,255,.06);padding:14px 8px 4px;line-height:1.5}' +
+    '.voltar{background:rgba(255,255,255,.07);border-radius:11px;transition:background .15s}.voltar:hover{background:rgba(255,255,255,.12)}' +
+    '.trancar{margin-top:6px;background:none;border:1px solid rgba(255,255,255,.1);color:#c3c9d2;border-radius:11px;padding:9px;cursor:pointer;width:100%;font-weight:600;font-size:12.5px}.trancar:hover{border-color:#EE4D2D;color:#fff}' +
+    'main{padding:30px 40px 40px}' +
+    'main::-webkit-scrollbar{width:10px}main::-webkit-scrollbar-thumb{background:#d6d9e0;border-radius:10px;border:3px solid #f6f7fb}' +
+    'h1{font-size:26px;font-weight:750;letter-spacing:-.02em;color:#0f172a}.sub{color:#6b7280;font-size:14px;max-width:880px;line-height:1.55}' +
+    '.view.on{animation:entra .28s ease}@keyframes entra{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}' +
+    '.card,.eq .card{background:#fff;border:1px solid rgba(15,23,42,.06);border-radius:18px;box-shadow:0 1px 2px rgba(16,24,40,.04),0 10px 30px rgba(16,24,40,.06)}' +
+    '.card h3{font-size:14.5px;font-weight:700;color:#0f172a}' +
+    '.k{background:#fff;border:1px solid rgba(15,23,42,.06);border-radius:16px;box-shadow:0 1px 2px rgba(16,24,40,.04),0 8px 22px rgba(16,24,40,.05);position:relative;overflow:hidden}' +
+    '.k::after{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:transparent}.k.d::after{background:linear-gradient(180deg,#EE4D2D,#ff8a50)}' +
+    '.k b{font-size:27px;font-weight:750;letter-spacing:-.02em;color:#0f172a}.k.d b{color:#EE4D2D}.k span{font-size:12px;color:#6b7280}' +
+    '.hero{border-radius:22px;background:radial-gradient(500px 200px at 85% 0%,rgba(255,255,255,.22),transparent 60%),linear-gradient(120deg,#e8431f,#ff7a45);box-shadow:0 18px 40px rgba(238,77,45,.28)}' +
+    '.go{border-radius:14px;transition:transform .15s,box-shadow .15s}.go:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 10px 24px rgba(0,0,0,.18)}' +
+    '.btn{border-radius:11px;background:#f1f3f6;transition:background .15s,transform .15s}.btn:hover{background:#e6e9ee;transform:translateY(-1px)}.btn.l{background:linear-gradient(120deg,#EE4D2D,#ff7a45);box-shadow:0 6px 16px rgba(238,77,45,.25)}' +
+    '.imp{border-radius:14px;transition:transform .15s,box-shadow .15s}.imp:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 12px 26px rgba(238,77,45,.35)}' +
+    '.drop{border-radius:16px;border-color:#dfe3ea;background:#fbfcfd;transition:.15s}.drop:hover{border-color:#f5a38f;background:#fff8f6}' +
+    '.campo,.prl select,.prl input,textarea,.ids{border-radius:12px;border-color:#e3e6ec;transition:border-color .15s,box-shadow .15s}' +
+    '.campo:focus,.prl select:focus,.prl input:focus,textarea:focus,.ids:focus{outline:none;border-color:#EE4D2D;box-shadow:0 0 0 4px rgba(238,77,45,.12)}' +
+    '.tipo,.tam{border-radius:14px}.chip{border-radius:999px}' +
+    '.tb th{background:#fafbfc}.tb tr:hover td{background:#fafbfc}' +
+    '.log{border-radius:16px;background:#12151b}' +
+    '.pilula{border-radius:999px;border-left:0;background:linear-gradient(120deg,#16191f,#232733);box-shadow:0 10px 30px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.06);padding:11px 18px}' +
+    '.pilula::before{content:"";width:9px;height:9px;border-radius:50%;background:#EE4D2D;box-shadow:0 0 0 4px rgba(238,77,45,.25)}' +
+    '.lock{position:absolute;inset:38px 0 0 0;z-index:20;display:none;place-items:center;background:radial-gradient(900px 500px at 15% 0%,rgba(238,77,45,.28),transparent 60%),radial-gradient(700px 420px at 100% 100%,rgba(255,138,80,.18),transparent 60%),#0e1015}' +
+    '.lock.on{display:grid}' +
+    '.lkbox{width:min(390px,90%);background:rgba(255,255,255,.06);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.12);border-radius:24px;padding:34px 30px 28px;color:#fff;text-align:center;box-shadow:0 30px 90px rgba(0,0,0,.5)}' +
+    '.lkbox .ico{width:66px;height:66px;border-radius:20px;margin:0 auto 16px;display:grid;place-items:center;font-size:30px;background:linear-gradient(135deg,#EE4D2D,#ff8a50);box-shadow:0 14px 34px rgba(238,77,45,.5)}' +
+    '.lkbox h2{font-size:21px;font-weight:750;letter-spacing:-.01em;margin-bottom:6px}.lkbox p{color:#aab1bc;font-size:13px;margin-bottom:22px;line-height:1.5}' +
+    '.lkbox input{width:100%;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:14px 16px;color:#fff;font-size:15px;letter-spacing:.04em;transition:border-color .15s,box-shadow .15s}' +
+    '.lkbox input::placeholder{color:#7d8591;letter-spacing:0}.lkbox input:focus{outline:none;border-color:#ff7a45;box-shadow:0 0 0 4px rgba(238,77,45,.25)}' +
+    '.lkbox button{margin-top:12px;width:100%;border:0;border-radius:14px;padding:14px;font-size:15px;font-weight:700;color:#fff;cursor:pointer;background:linear-gradient(120deg,#EE4D2D,#ff7a45);box-shadow:0 12px 28px rgba(238,77,45,.4);transition:transform .15s}.lkbox button:hover{transform:translateY(-1px)}' +
+    '.lkerr{min-height:18px;margin-top:10px;font-size:12.5px;color:#ff8a80}.lkbox small{display:block;color:#6f7782;font-size:11.5px;margin-top:10px}' +
+    '.lkbox.shake{animation:shake .4s}@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}' +
     '</style>' +
     '<button class="pilula" id="pilula" title="Abrir o painel">⚙️ Painel Qualidade <small id="pilSt"></small></button>' +'<div class="app" id="app"><div class="barra-t" id="barraT"><b>⚙️ Painel Qualidade<small>v' + VERSAO + '</small></b>' +'<button class="wb" id="bMin" title="Minimizar">—</button><button class="wb" id="bMax" title="Modo janela">❐</button><button class="wb x" id="bFec" title="Fechar o painel">✕</button></div>' +'<div class="corpo"><aside>' +
       '<div class="logo"><span>⚙️</span><div>Painel Qualidade<small>Automações do WMS</small></div></div>' +
@@ -625,7 +673,7 @@
       '<button class="mi" data-v="ret">↩️ Avaliados Returns</button>' +
       '<button class="mi" disabled title="Em breve">🔜 Próxima automação</button>' +
       '<div class="sec">Sistema</div><button class="mi" data-v="config">🛠️ Configurações</button>' +
-      '<div class="rod">v' + VERSAO + (temApp ? (String(window.__painelApp).indexOf('ext-') === 0 ? ' · extensão ✓' : ' · app ✓') : '') + ' · roda com o seu login<button class="voltar" id="fechar">— Minimizar</button></div>' +
+      '<div class="rod">v' + VERSAO + (temApp ? (String(window.__painelApp).indexOf('ext-') === 0 ? ' · extensão ✓' : ' · app ✓') : '') + ' · roda com o seu login<button class="voltar" id="fechar">— Minimizar</button><button class="trancar" id="trancar">🔒 Bloquear painel</button></div>' +
     '</aside><main>' +
       '<section class="view on" id="v-onhand"><h1>On-Hand Inventory Map</h1><p class="sub">Baixa do WMS, junta as planilhas, remove as zonas da lista e entrega a planilha pronta.</p>' +
         '<div class="hero"><div class="txt"><h2>📥 Baixar On-Hand agora</h2><p>Um clique: o painel pede a exportação ao WMS, espera ficar pronta, junta tudo e baixa a planilha limpa. Pode levar alguns minutos — dá pra continuar usando o PC.</p>' +
@@ -747,9 +795,28 @@
         '<label class="ck" style="margin-top:12px"><input type="checkbox" id="dup"> Remover linhas duplicadas</label>' +
         '<div style="margin-top:14px;display:flex;gap:8px"><button class="btn l" id="salvar">Salvar</button><button class="btn" id="padrao">Voltar ao padrão</button><span id="msg" class="ok" style="align-self:center;font-size:13px"></span></div>' +
       '</div></section>' +
-    '</main></div><div class="alca" id="alca" title="Arraste para mudar o tamanho"></div></div>';
+    '</main></div><div class="alca" id="alca" title="Arraste para mudar o tamanho"></div>' +
+    '<div class="lock" id="lock"><form class="lkbox" id="lkBox" autocomplete="off"><div class="ico">🔒</div><h2>Painel Qualidade</h2><p>Área restrita do time de qualidade.<br>Digite a senha para entrar.</p>' +
+      '<input type="password" id="lkSenha" placeholder="Senha" autocomplete="off"><button type="submit">Entrar</button><div class="lkerr" id="lkErr"></div><small>Fica liberado por 12 horas neste navegador.</small></form></div>' +
+    '</div>';
 
   var $ = function (id) { return raiz.getElementById(id); };
+
+  /* ---------- Senha (só a tela; fica liberado 12 h neste navegador) ---------- */
+  var SENHA_SHA256 = 'ef350505d55cf30f948c9a0c36b480fa38325abe388c91d10960038d1b5b61e4', LIB_KEY = CHAVE + '_lib';
+  function liberado() { try { return Date.now() - (Number(localStorage.getItem(LIB_KEY)) || 0) < 12 * 3600000; } catch (e) { return false; } }
+  async function sha256(t) { var b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return Array.from(new Uint8Array(b)).map(function (x) { return x.toString(16).padStart(2, '0'); }).join(''); }
+  function trancar() { try { localStorage.removeItem(LIB_KEY); } catch (e) {} $('lock').classList.add('on'); setTimeout(function () { $('lkSenha').focus(); }, 60); }
+  if (!liberado()) trancar();
+  ['keydown', 'keyup', 'keypress'].forEach(function (ev) { $('lkSenha').addEventListener(ev, function (e) { e.stopPropagation(); }); });
+  $('lkBox').onsubmit = async function (e) {
+    e.preventDefault();
+    var ok = (await sha256($('lkSenha').value)) === SENHA_SHA256;
+    if (ok) { try { localStorage.setItem(LIB_KEY, String(Date.now())); } catch (x) {} $('lock').classList.remove('on'); $('lkSenha').value = ''; $('lkErr').textContent = ''; return; }
+    $('lkErr').textContent = 'Senha incorreta. Tente de novo.'; $('lkSenha').select();
+    var bx = $('lkBox'); bx.classList.remove('shake'); void bx.offsetWidth; bx.classList.add('shake');
+  };
+  $('trancar').onclick = trancar;
   function log(t, c) { var l = $('log'), d = document.createElement('div'); if (c) d.className = c; d.textContent = '[' + new Date().toLocaleTimeString('pt-BR') + '] ' + t; l.appendChild(d); l.scrollTop = l.scrollHeight; }
   function aviso(t, pct) { $('prog').classList.add('on'); $('st').textContent = t; if (pct != null) $('barra').style.width = Math.min(100, pct) + '%'; $('pilSt').textContent = '· ' + t; }
   var ultimo = null;
