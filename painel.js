@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '1.21.0';
+  var VERSAO = '1.22.0';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   var ID = 'painel-qualidade-raiz';
   var ZONAS_PADRAO = ['AV', 'D', 'DEM', 'EXZO', 'MI', 'MO', 'OS', 'RO', 'TS', 'RTS'];
@@ -787,16 +787,23 @@
           '<div class="prl" style="margin-top:10px"><label class="ck"><input type="checkbox" id="retAuto"> 🔄 Automático: puxar <b>hoje</b> nesse horário a cada <input type="number" id="retAutoMin" min="3" max="60" value="10" style="width:56px"> min</label></div>' +
           '<div class="dica" id="retAutoSt">Deixe o WMS aberto. A cada ciclo ele puxa de novo e o botão <b>Copiar só as novas</b> mostra quantas linhas ainda não foram coladas.</div>' +
           '<div class="prog" id="retProg" style="margin-top:14px"><div class="barra" style="background:#f1f2f4"><i id="retBarra" style="background:#EE4D2D"></i></div><div class="st" id="retSt" style="color:#374151"></div></div>' +
-          '<div class="kpis"><div class="k"><b id="retK1">—</b><span>Avaliações (QC concluídas)</span></div><div class="k"><b id="retK2">—</b><span>Linhas na base</span></div><div class="k d"><b id="retK3">—</b><span>% Retorno ao estoque</span></div><div class="k"><b id="retK4">—</b><span>Liquidate (salvados + descarte)</span></div></div>' +
+          '<div class="kpis"><div class="k"><b id="retK1">—</b><span id="retK1l">Avaliações (QC concluídas)</span></div><div class="k"><b id="retK2">—</b><span>Linhas na base</span></div><div class="k d"><b id="retK3">—</b><span>% Retorno ao estoque</span></div><div class="k"><b id="retK4">—</b><span>Liquidate (salvados + descarte)</span></div></div>' +
           '<div id="retRes" style="display:none;margin-top:16px">' +
           '<h4>📋 Colar na planilha</h4>' +
           '<div class="prl"><button class="imp" id="retCopNovas">📋 Copiar só as novas</button><button class="btn" id="retCopTudo">📋 Copiar tudo</button><button class="btn" id="retMarcar" title="Marca tudo que está na tela como já colado">✔️ Marcar tudo como colado</button></div>' +
           '<div class="prl"><label class="ck"><input type="checkbox" id="retCab"> com cabeçalho</label><label class="ck"><input type="checkbox" id="retExtra"> incluir RI, QC TASK e CONFERIR</label></div>' +
           '<div class="dica" id="retCopSt">Clique em copiar, vá na planilha, clique na primeira linha vazia da coluna DATA e aperte <b>Ctrl+V</b>.</div>' +
           '<div style="max-height:260px;overflow:auto;margin:8px 0 14px" id="retPrev"></div>' +
-          '<div style="max-height:260px;overflow:auto" id="retTab"></div><h4 style="margin-top:14px">Por hora</h4><div style="max-height:260px;overflow:auto" id="retHora"></div><h4 style="margin-top:14px">Avaliadores</h4><div class="chips" id="retAval"></div>' +
+          '<div style="max-height:260px;overflow:auto" id="retTab"></div><h4 style="margin-top:14px">Por pessoa</h4><div style="max-height:300px;overflow:auto" id="retPess"></div><h4 style="margin-top:14px">Por hora</h4><div style="max-height:260px;overflow:auto" id="retHora"></div><h4 style="margin-top:14px">Avaliadores</h4><div class="chips" id="retAval"></div>' +
           '<div class="prl"><button class="btn" id="retBaixar">⬇️ Baixar .xlsx (com resumos)</button></div></div></div>' +
-        '<div class="card"><h4>Salvados x Descarte (opcional)</h4>' +
+        '<div class="card"><h4>👥 Pessoal por turno</h4>' +
+          '<div class="prl"><label>Separar por turno: <select id="retTurno"><option value="">Todos (sem separar)</option><option>T1</option><option>T2</option><option>T3</option></select></label></div>' +
+          '<div class="dica" id="retCfgSt">Carregando a lista de quem é de qual turno…</div>' +
+          '<div class="prl"><button class="btn" id="retCfgRec">🔄 Recarregar lista</button><button class="btn" id="retCfgEdit" style="display:none">✏️ Editar pessoal (só você)</button></div>' +
+          '<div id="retCfgEd" style="display:none"><div class="dica">Um e-mail por linha. Se quiser, coloque o nome depois de ponto e vírgula: <b>fulano@shopee.com ; Fulano</b></div>' +
+            '<label>T1</label><textarea id="retEdT1" style="min-height:90px"></textarea><label>T2</label><textarea id="retEdT2" style="min-height:90px"></textarea><label>T3</label><textarea id="retEdT3" style="min-height:90px"></textarea>' +
+            '<div class="prl"><button class="btn l" id="retCfgSalvar">💾 Salvar para todo mundo</button><button class="btn" id="retCfgCancelar">Cancelar</button></div></div>' +
+          '<h4 style="margin-top:18px">Salvados x Descarte (opcional)</h4>' +
           '<div class="drop" id="retDrop">Arraste aqui o <b>RI ORDER REPORT</b> (.xlsx do Report Center)<br><small>ou clique para escolher</small></div><input type="file" id="retArq" accept=".xlsx,.csv,.zip" hidden>' +
           '<div class="dica">A % de avaria só vem nesse relatório (coluna <b>Damage Percentage</b>). Com ele, cada Liquidate vira <b>Descarte</b> (avaria acima de 81%) ou <b>Salvados</b>. Exporte com data de criação desde o dia 1 do mês passado até hoje. Sem ele, os Liquidate saem como “Liquidate (sem %)”.</div>' +
           '<div class="dica">📌 Colunas: DATA (data real, dd/mm/aaaa hh:mm:ss) · ORIGEM · BR · SKU · QUANTIDADE · REP · CONDIÇÃO · HANDOVER · SEMANA (ISO = WEEKNUM(data;21)) · % AVARIA · RI · QC TASK · CONFERIR. % Retorno = linhas Retorno ao estoque ÷ todas as linhas.</div></div></div>' +
@@ -1410,7 +1417,7 @@
   }
   raiz.querySelectorAll('[data-ret]').forEach(function (b) { b.onclick = function () { retAtalho(b.dataset.ret); }; });
   retAtalho('mes');
-  raiz.querySelectorAll('[data-reth]').forEach(function (b) { b.onclick = function () { var p = b.dataset.reth.split('|'); $('retHi').value = p[0]; $('retHf').value = p[1]; }; });
+  raiz.querySelectorAll('[data-reth]').forEach(function (b) { b.onclick = function () { var p = b.dataset.reth.split('|'); $('retHi').value = p[0]; $('retHf').value = p[1]; var t = /^T[123]$/.test(b.textContent.trim()) ? b.textContent.trim() : ''; $('retTurno').value = t; cfg.retTurnoSel = t; salvarCfg(); retTela(); }; });
   function retArquivo(f) {
     if (!f) return;
     $('retDrop').textContent = 'Lendo ' + f.name + '…';
@@ -1424,12 +1431,100 @@
   $('retDrop').ondragover = function (e) { e.preventDefault(); this.classList.add('hv'); };
   $('retDrop').ondragleave = function () { this.classList.remove('hv'); };
   $('retDrop').ondrop = function (e) { e.preventDefault(); this.classList.remove('hv'); retArquivo(e.dataTransfer.files[0]); };
+  // ---------- pessoal por turno (lista na aba Returns Config da planilha; só o dono edita) ----------
+  var RET_DONO_SHA = 'dbfc332caad17602dacb624b11df191033078e16b3570651c7e98b38d2b046af';
+  var retMapa = {}, retNomes = {};
+  function retLg(x) { return String(x || '').trim().toLowerCase().split('@')[0]; }
+  async function retPlan(obj) {
+    var app = String(window.__painelApp || '');
+    if (!(temApp && /^ext-/.test(app) && !menorV(app.slice(4), '1.1.0'))) throw new Error('precisa da extensão do Painel Qualidade (1.1 ou mais nova) pra falar com a planilha');
+    var r = await ponte('planilha', { url: cfg.prodUrl || PROD_URL_PADRAO, corpo: JSON.stringify(obj) }), j;
+    try { j = JSON.parse(r.texto); } catch (e) { throw new Error('a planilha não respondeu (HTTP ' + r.status + ')'); }
+    if (!j.ok) throw new Error(j.erro || 'erro na planilha');
+    return j;
+  }
+  function retCfgAplicar(j, aviso) {
+    retMapa = {}; retNomes = {};
+    (j.pessoas || []).forEach(function (p) { retMapa[retLg(p[0])] = p[1]; if (p[2]) retNomes[retLg(p[0])] = p[2]; });
+    (j.turnos || []).forEach(function (t) { raiz.querySelectorAll('[data-reth]').forEach(function (b) { if (b.textContent.trim() === t.t) b.dataset.reth = t.ini + '|' + t.fim; }); });
+    var n = { T1: 0, T2: 0, T3: 0 }; Object.keys(retMapa).forEach(function (k) { n[retMapa[k]]++; });
+    $('retCfgSt').innerHTML = 'T1: <b>' + n.T1 + '</b> pessoas · T2: <b>' + n.T2 + '</b> · T3: <b>' + n.T3 + '</b>' + (j.turnos && j.turnos.length ? '<br>Horários: ' + j.turnos.map(function (t) { return t.t + ' ' + t.ini + '→' + t.fim; }).join(' · ') : '') + (aviso ? '<br>' + aviso : '');
+    retTela();
+  }
+  async function retCfgCarregar() {
+    $('retCfgSt').textContent = 'Carregando a lista…';
+    try { var j = await retPlan({ retcfgLer: 1 }); cfg.retCfgCache = { turnos: j.turnos, pessoas: j.pessoas, em: Date.now() }; salvarCfg(); retCfgAplicar(j); }
+    catch (e) {
+      if (cfg.retCfgCache) retCfgAplicar(cfg.retCfgCache, '⚠️ Não consegui atualizar (' + escH(e.message) + '). Usando a última lista de ' + new Date(cfg.retCfgCache.em).toLocaleString('pt-BR').slice(0, 17) + '.');
+      else $('retCfgSt').innerHTML = '⚠️ Não consegui ler a lista: ' + escH(e.message) + '. Sem a lista, “Separar por turno” não funciona.';
+    }
+  }
+  async function retSouDono() { try { return (await sha256(String(prEmailAuto() || '').trim().toLowerCase())) === RET_DONO_SHA; } catch (e) { return false; } }
+  retSouDono().then(function (d) { if (d) $('retCfgEdit').style.display = ''; });
+  $('retCfgRec').onclick = retCfgCarregar;
+  $('retCfgEdit').onclick = function () {
+    ['T1', 'T2', 'T3'].forEach(function (t) {
+      $('retEd' + t).value = ((cfg.retCfgCache && cfg.retCfgCache.pessoas) || []).filter(function (p) { return p[1] === t; }).map(function (p) { return (p[3] || p[0]) + (p[2] ? ' ; ' + p[2] : ''); }).join('\n');
+    });
+    $('retCfgEd').style.display = 'block';
+  };
+  $('retCfgCancelar').onclick = function () { $('retCfgEd').style.display = 'none'; };
+  $('retCfgSalvar').onclick = async function () {
+    var b = this, lista = [];
+    if (!(await retSouDono())) { $('retCfgSt').textContent = 'Só o dono do painel pode mudar o pessoal dos turnos.'; return; }
+    ['T1', 'T2', 'T3'].forEach(function (t) {
+      $('retEd' + t).value.split(/\n/).forEach(function (l) { var p = l.split(/[;\t]/); var em = (p[0] || '').trim(); if (em) lista.push([em, t, (p[1] || '').trim()]); });
+    });
+    b.disabled = true; $('retCfgSt').textContent = 'Salvando…';
+    try {
+      if (!cfg.prodTok) throw new Error('falta o token da planilha (aba Produtividade → quadro da direita)');
+      var j = await retPlan({ token: cfg.prodTok, quem: prEmailAuto(), retcfgSalvar: lista });
+      cfg.retCfgCache = { turnos: j.turnos, pessoas: j.pessoas, em: Date.now() }; salvarCfg();
+      $('retCfgEd').style.display = 'none'; retCfgAplicar(j, '✅ Salvo na planilha (aba Returns Config). Vale pra todo mundo.');
+    } catch (e) { $('retCfgSt').innerHTML = '❌ Não salvou: ' + escH(e.message); }
+    b.disabled = false;
+  };
+  $('retTurno').value = cfg.retTurnoSel || '';
+  $('retTurno').onchange = function () { cfg.retTurnoSel = this.value; salvarCfg(); retTela(); };
+  function retFiltradas() {
+    if (!retR) return [];
+    var t = $('retTurno').value; if (!t) return retR.linhas;
+    return retR.linhas.filter(function (l) { return retMapa[retLg(l.rep)] === t; });
+  }
+  function retQtdQC(ls) { var o = {}; ls.forEach(function (l) { o[l.qc] = 1; }); return Object.keys(o).length; }
+  function retPessoas() {
+    var t = $('retTurno').value, por = {};
+    retR.linhas.forEach(function (l) { var k = retLg(l.rep); if (!por[k]) por[k] = { qc: {}, linhas: 0, ret: 0 }; por[k].qc[l.qc] = 1; por[k].linhas++; if (l.cond === 'Retorno ao estoque') por[k].ret++; });
+    var ks = Object.keys(por).sort(function (a, b) { var da = t && retMapa[a] === t ? 0 : 1, db = t && retMapa[b] === t ? 0 : 1; return da - db || Object.keys(por[b].qc).length - Object.keys(por[a].qc).length; });
+    var tot = { q: 0, l: 0, r: 0 }, sel = { q: 0, l: 0, r: 0 };
+    var corpo = ks.map(function (k) {
+      var x = por[k], q = Object.keys(x.qc).length, tc = retMapa[k] || '', dentro = !t || tc === t;
+      tot.q += q; tot.l += x.linhas; tot.r += x.ret; if (dentro) { sel.q += q; sel.l += x.linhas; sel.r += x.ret; }
+      return '<tr' + (dentro ? '' : ' style="opacity:.45"') + '><td><b>' + escH(retNomes[k] || k) + '</b>' + (retNomes[k] ? ' <small>' + escH(k) + '</small>' : '') + '</td><td>' + (tc || '⚠️ sem turno') + '</td><td class="n"><b>' + fmt(q) + '</b></td><td class="n">' + fmt(x.linhas) + '</td><td class="n">' + pctTxt(x.ret, x.linhas) + '</td></tr>';
+    }).join('');
+    var lt = function (nome, x) { return '<tr style="background:#f1f2f4"><td><b>' + nome + '</b></td><td></td><td class="n"><b>' + fmt(x.q) + '</b></td><td class="n"><b>' + fmt(x.l) + '</b></td><td class="n"><b>' + pctTxt(x.r, x.l) + '</b></td></tr>'; };
+    $('retPess').innerHTML = '<table class="tb"><tr><th>Pessoa</th><th>Turno</th><th>Avaliações</th><th>Linhas</th><th>% Retorno</th></tr>' + corpo +
+      (t ? lt('Total do ' + t, sel) : '') + lt('Total geral (todos no horário)', tot) + '</table>' +
+      (t ? '<div class="dica">Apagadinhos = avaliaram nesse horário mas são de outro turno (ou sem turno). Ficam fora do copiar e dos números do ' + t + '.</div>' : '');
+    return { tot: tot, sel: sel };
+  }
+  function retTela() {
+    if (!retR) return;
+    var f = retFiltradas(), t = $('retTurno').value;
+    retUltimo = null;
+    retMostrar({ linhas: f, tasks: retQtdQC(f) });
+    var ps = retPessoas();
+    $('retK1l').textContent = t ? 'Avaliações do ' + t + ' · total no horário (todos): ' + fmt(ps.tot.q) : 'Avaliações (QC concluídas)';
+    retPrev();
+  }
+  setTimeout(retCfgCarregar, 2500);
+
   // ---------- copiar pra colar na planilha (sem jogar 1 por 1) ----------
   var retCab = ['DATA', 'ORIGEM', 'BR', 'SKU', 'QUANTIDADE', 'REP', 'CONDIÇÃO', 'HANDOVER', 'SEMANA', '% AVARIA', 'RI', 'QC TASK', 'CONFERIR'];
   var retR = null, retPar = null;
   function retColadas() { var c = cfg.retColadas || {}, lim = Date.now() - 15 * 86400000; Object.keys(c).forEach(function (k) { if (c[k] < lim) delete c[k]; }); cfg.retColadas = c; return c; }
   function retChave(l) { return l.qc + '|' + l.sku + '|' + l.cond; }
-  function retNovas() { var c = retColadas(); return retR ? retR.linhas.filter(function (l) { return !c[retChave(l)]; }) : []; }
+  function retNovas() { var c = retColadas(); return retFiltradas().filter(function (l) { return !c[retChave(l)]; }); }
   function retLinhaTxt(l, extra) {
     var limpa = function (v) { return String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' '); };
     var v = [txtData(dataRecife(l.t)), 'FAILED DELIVED ', l.tn, l.sku, l.qtd, l.rep, l.cond, '', l.sem, l.pct === null ? '' : l.pct.toFixed(1).replace('.', ',') + '%'];
@@ -1453,14 +1548,14 @@
     if (!retR) return;
     var c = retColadas(), n = retNovas().length;
     $('retCopNovas').textContent = '📋 Copiar só as novas (' + fmt(n) + ')';
-    var ult = retR.linhas.slice(-60).reverse();
+    var fl = retFiltradas(), ult = fl.slice(-60).reverse();
     $('retPrev').innerHTML = '<table class="tb"><tr><th></th>' + retCab.slice(0, 7).concat(['SEMANA']).map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr>' +
       ult.map(function (l) { var nova = !c[retChave(l)]; return '<tr' + (nova ? '' : ' style="opacity:.5"') + '><td>' + (nova ? '🆕' : '✔️') + '</td><td>' + escH(txtData(dataRecife(l.t))) + '</td><td>FAILED DELIVED</td><td>' + escH(l.tn) + '</td><td>' + escH(l.sku) + '</td><td class="n">' + escH(l.qtd) + '</td><td>' + escH(l.rep) + '</td><td>' + escH(l.cond) + '</td><td class="n">' + l.sem + '</td></tr>'; }).join('') + '</table>' +
-      (retR.linhas.length > 60 ? '<div class="dica">Mostrando as 60 mais recentes de ' + fmt(retR.linhas.length) + ' (o copiar pega todas).</div>' : '');
+      (fl.length > 60 ? '<div class="dica">Mostrando as 60 mais recentes de ' + fmt(fl.length) + ' (o copiar pega todas).</div>' : '');
   }
   $('retCopNovas').onclick = function () { retCopiar(retNovas(), true); };
-  $('retCopTudo').onclick = function () { retCopiar(retR ? retR.linhas : [], true); };
-  $('retMarcar').onclick = function () { if (!retR) return; var c = retColadas(), t = Date.now(); retR.linhas.forEach(function (l) { c[retChave(l)] = t; }); salvarCfg(); retPrev(); $('retCopSt').textContent = 'Tudo marcado como colado. Só as próximas avaliações vão aparecer como novas.'; };
+  $('retCopTudo').onclick = function () { retCopiar(retFiltradas(), true); };
+  $('retMarcar').onclick = function () { if (!retR) return; var c = retColadas(), t = Date.now(); retFiltradas().forEach(function (l) { c[retChave(l)] = t; }); salvarCfg(); retPrev(); $('retCopSt').textContent = 'Tudo marcado como colado. Só as próximas avaliações vão aparecer como novas.'; };
   $('retCab').checked = !!cfg.retCabOn; $('retExtra').checked = !!cfg.retExtraOn;
   $('retCab').onchange = function () { cfg.retCabOn = this.checked; salvarCfg(); };
   $('retExtra').onchange = function () { cfg.retExtraOn = this.checked; salvarCfg(); };
@@ -1468,9 +1563,9 @@
   async function retRodar(de, ate, hi, hf, auto) {
     var r = await retPuxar(de, ate, hi, hf);
     retR = r; retPar = { de: de, ate: ate, hi: hi, hf: hf };
-    retUltimo = null;
-    retMostrar(r); retPrev();
-    retAviso((auto ? '🔄 ' + new Date().toLocaleTimeString('pt-BR').slice(0, 5) + ' · ' : '✅ ') + fmt(r.tasks) + ' avaliações → ' + fmt(r.linhas.length) + ' linhas · ' + fmt(retNovas().length) + ' novas pra colar' + (r.abertas ? ' · ' + r.abertas + ' QC ainda abertas (fora)' : '') + (r.falhas ? ' · ⚠️ ' + r.falhas + ' RIs não leram' : ''), 100);
+    retTela();
+    var tsel = $('retTurno').value, fl = retFiltradas();
+    retAviso((auto ? '🔄 ' + new Date().toLocaleTimeString('pt-BR').slice(0, 5) + ' · ' : '✅ ') + (tsel ? tsel + ': ' + fmt(retQtdQC(fl)) + ' avaliações → ' + fmt(fl.length) + ' linhas (total no horário: ' + fmt(r.tasks) + ') · ' : fmt(r.tasks) + ' avaliações → ' + fmt(r.linhas.length) + ' linhas · ') + fmt(retNovas().length) + ' novas pra colar' + (r.abertas ? ' · ' + r.abertas + ' QC ainda abertas (fora)' : '') + (r.falhas ? ' · ⚠️ ' + r.falhas + ' RIs não leram' : ''), 100);
     return r;
   }
   // automático: puxa hoje na janela escolhida (T3 depois da meia-noite = janela que começou ontem)
@@ -1514,7 +1609,7 @@
   };
   $('retBaixar').onclick = async function () {
     if (!retR) return;
-    if (!retUltimo) { var p = retPar, todo = p.hi === '00:00' && p.hf === '23:59'; retUltimo = { blob: await retGerar(retR, p.de, p.ate), nome: 'Avaliados Returns PE ' + ddmm(p.de) + (p.de !== p.ate ? ' a ' + ddmm(p.ate) : '') + (todo ? '' : ' ' + p.hi.replace(':', 'h') + '-' + p.hf.replace(':', 'h')) + '.xlsx' }; }
+    if (!retUltimo) { var p = retPar, todo = p.hi === '00:00' && p.hf === '23:59'; var tsel = $('retTurno').value; retUltimo = { blob: await retGerar({ linhas: retFiltradas() }, p.de, p.ate), nome: 'Avaliados Returns PE ' + (tsel ? tsel + ' ' : '') + ddmm(p.de) + (p.de !== p.ate ? ' a ' + ddmm(p.ate) : '') + (todo ? '' : ' ' + p.hi.replace(':', 'h') + '-' + p.hf.replace(':', 'h')) + '.xlsx' }; }
     baixarBlob(retUltimo.blob, retUltimo.nome);
   };
 
