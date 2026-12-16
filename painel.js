@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '1.19.0';
+  var VERSAO = '1.20.0';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   var ID = 'painel-qualidade-raiz';
   var ZONAS_PADRAO = ['AV', 'D', 'DEM', 'EXZO', 'MI', 'MO', 'OS', 'RO', 'TS', 'RTS'];
@@ -758,6 +758,7 @@
         '<div class="eq"><div class="card">' +
           '<h4><span class="n">1</span>Atualização automática</h4>' +
           '<div class="linha"><button class="imp" id="prAuto">▶️ Ligar automático</button></div>' +
+          '<label class="ck" style="margin-top:10px"><input type="checkbox" id="prRet"> Mandar também as avaliações de Returns (QC) → aba Returns da planilha</label>' +
           '<div class="prl">A cada <select id="prMin"><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option></select>' +
             '<button class="btn" id="prAgora">🔄 Atualizar agora</button></div>' +
           '<div class="prog" id="prProg" style="margin-top:14px"><div class="barra" style="background:#f1f2f4"><i id="prBarra" style="background:#EE4D2D"></i></div><div class="st" id="prSt" style="color:#374151"></div></div>' +
@@ -1115,6 +1116,22 @@
     await fetch(cfg.prodUrl, { method: 'POST', mode: 'no-cors', credentials: 'include', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: corpo });
     return false;   // sem a extensão nova não dá pra ler a resposta (enviado "às cegas")
   }
+  // QC tasks concluídas (avaliações de devolução): últimas 30 h, ou o dia escolhido até 06:30 do dia seguinte (T3)
+  async function prReturnsQC(dia) {
+    var fim = Math.floor(Date.now() / 1000), ini = fim - 30 * 3600;
+    if (dia) { var pz = dia.split('-').map(Number); ini = Math.floor(new Date(pz[0], pz[1] - 1, pz[2]).getTime() / 1000); fim = Math.min(fim, ini + 30.5 * 3600); }
+    var out = {}, RTQ = '/api/apps/process/returninbound/taskcenter/qctask/search_qc_task';
+    for (var a = ini; a < fim; a += 86400) {
+      var b = Math.min(a + 86399, fim), pag = 1, total = 1, vistos = 0;
+      while (vistos < total && pag <= 50) {
+        var d = await wms('GET', RTQ + '?ctime_from=' + a + '&ctime_to=' + b + '&pageno=' + pag + '&count=200&task_type=2');
+        var l = d.list || []; total = d.total || 0; vistos += l.length;
+        l.forEach(function (x) { if (x.task_status === 80) out[x.task_id] = [x.task_id, String(x.operator || x.created_by || '').toLowerCase(), x.ctime, x.associated_order || '']; });
+        if (!l.length) break; pag++;
+      }
+    }
+    return Object.keys(out).map(function (k) { return out[k]; });
+  }
   function menorV(a, b) { a = a.split('.').map(Number); b = b.split('.').map(Number); for (var i = 0; i < 3; i++) { if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) < (b[i] || 0); } return false; }
   function prMsg(id, t, tipo) { var e = $(id); e.className = 'est on ' + tipo; e.textContent = t; }
 
@@ -1157,6 +1174,13 @@
       prMsg('prRes', (conf ? '✅ ' : '📤 ') + (dia ? 'Dia ' + dia.split('-').reverse().join('/') + ': ' : '') + fmt(inicios.length) + ' hora(s) × Picking/Checking, ' + fmt(linhas.length) + ' linhas ' + (conf ? 'gravadas na planilha.' : 'enviadas (confira a aba Log da planilha).'), conf ? 'ok' : 'vai');
       $('pilSt').textContent = cfg.prodAuto ? '· produtividade ' + cfg.prodUlt : '';
       log('📈 Produtividade: ' + inicios.length + ' h, ' + linhas.length + ' linhas → planilha', 'ok');
+      if (cfg.prodRet !== false) {   // avaliações de Returns (QC) → aba Returns da planilha (por turno)
+        try {
+          $('prSt').textContent = 'Lendo as avaliações de Returns…';
+          var qcs = await prReturnsQC(dia);
+          if (qcs.length) { await prEnviar({ returns: qcs }); log('↩️ Returns: ' + qcs.length + ' avaliações → planilha', 'ok'); }
+        } catch (e2) { log('↩️ Returns: ' + e2.message, 'er'); }
+      }
     } catch (e) {
       prMsg('prRes', '❌ ' + e.message, 'er'); $('pilSt').textContent = '· produtividade: erro'; log('📈 Produtividade: ' + e.message, 'er');
     } finally {
@@ -1168,6 +1192,7 @@
     var b = $('prAuto'); b.textContent = cfg.prodAuto ? '⏸️ Automático LIGADO — clique para desligar' : '▶️ Ligar automático'; b.classList.toggle('off', !!cfg.prodAuto);
   }
   $('prUrl').value = cfg.prodUrl || ''; $('prTok').value = cfg.prodTok || ''; $('prEmail').value = prEmailAuto();
+  $('prRet').checked = cfg.prodRet !== false; $('prRet').onchange = function () { cfg.prodRet = this.checked; salvarCfg(); };
   $('prMin').value = String(cfg.prodMin || 10); $('prK3').textContent = cfg.prodUlt || '—';
   var ontem = new Date(Date.now() - 86400000); $('prDia').value = diaTxt(ontem);
   $('prSalvar').onclick = function () {
