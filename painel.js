@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '1.20.0';
+  var VERSAO = '1.21.0';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   var ID = 'painel-qualidade-raiz';
   var ZONAS_PADRAO = ['AV', 'D', 'DEM', 'EXZO', 'MI', 'MO', 'OS', 'RO', 'TS', 'RTS'];
@@ -780,14 +780,22 @@
           '<h4><span class="n">1</span>Período</h4>' +
           '<div class="prl"><input type="date" id="retDe"> até <input type="date" id="retAte"></div>' +
           '<div class="prl"><button class="btn" data-ret="sem">Esta semana</button><button class="btn" data-ret="semp">Semana passada</button><button class="btn" data-ret="mes">Este mês</button></div>' +
-          '<div class="prl">das <input type="time" id="retHi" value="00:00"> às <input type="time" id="retHf" value="23:59"><button class="btn" data-reth="00:00|23:59">Dia todo</button><button class="btn" data-reth="06:00|13:59">T1</button><button class="btn" data-reth="14:00|21:59">T2</button><button class="btn" data-reth="22:00|05:59">T3</button></div>' +
+          '<div class="prl">das <input type="time" id="retHi" value="00:00"> às <input type="time" id="retHf" value="23:59"><button class="btn" data-reth="00:00|23:59">Dia todo</button><button class="btn" data-reth="06:00|15:30">T1</button><button class="btn" data-reth="12:12|21:36">T2</button><button class="btn" data-reth="21:37|06:00">T3</button></div>' +
           '<div class="dica" style="margin-top:6px">O horário vale para cada dia do período. Se o fim for menor que o início (ex.: 22:00 → 05:59), vai até o dia seguinte.</div>' +
           '<h4><span class="n">2</span>Puxar</h4>' +
           '<div class="linha"><button class="imp" id="retGo">↩️ Puxar avaliados Returns</button></div>' +
+          '<div class="prl" style="margin-top:10px"><label class="ck"><input type="checkbox" id="retAuto"> 🔄 Automático: puxar <b>hoje</b> nesse horário a cada <input type="number" id="retAutoMin" min="3" max="60" value="10" style="width:56px"> min</label></div>' +
+          '<div class="dica" id="retAutoSt">Deixe o WMS aberto. A cada ciclo ele puxa de novo e o botão <b>Copiar só as novas</b> mostra quantas linhas ainda não foram coladas.</div>' +
           '<div class="prog" id="retProg" style="margin-top:14px"><div class="barra" style="background:#f1f2f4"><i id="retBarra" style="background:#EE4D2D"></i></div><div class="st" id="retSt" style="color:#374151"></div></div>' +
           '<div class="kpis"><div class="k"><b id="retK1">—</b><span>Avaliações (QC concluídas)</span></div><div class="k"><b id="retK2">—</b><span>Linhas na base</span></div><div class="k d"><b id="retK3">—</b><span>% Retorno ao estoque</span></div><div class="k"><b id="retK4">—</b><span>Liquidate (salvados + descarte)</span></div></div>' +
-          '<div id="retRes" style="display:none;margin-top:16px"><div style="max-height:260px;overflow:auto" id="retTab"></div><h4 style="margin-top:14px">Por hora</h4><div style="max-height:260px;overflow:auto" id="retHora"></div><h4 style="margin-top:14px">Avaliadores</h4><div class="chips" id="retAval"></div>' +
-          '<div class="prl"><button class="btn" id="retBaixar">⬇️ Baixar de novo</button></div></div></div>' +
+          '<div id="retRes" style="display:none;margin-top:16px">' +
+          '<h4>📋 Colar na planilha</h4>' +
+          '<div class="prl"><button class="imp" id="retCopNovas">📋 Copiar só as novas</button><button class="btn" id="retCopTudo">📋 Copiar tudo</button><button class="btn" id="retMarcar" title="Marca tudo que está na tela como já colado">✔️ Marcar tudo como colado</button></div>' +
+          '<div class="prl"><label class="ck"><input type="checkbox" id="retCab"> com cabeçalho</label><label class="ck"><input type="checkbox" id="retExtra"> incluir RI, QC TASK e CONFERIR</label></div>' +
+          '<div class="dica" id="retCopSt">Clique em copiar, vá na planilha, clique na primeira linha vazia da coluna DATA e aperte <b>Ctrl+V</b>.</div>' +
+          '<div style="max-height:260px;overflow:auto;margin:8px 0 14px" id="retPrev"></div>' +
+          '<div style="max-height:260px;overflow:auto" id="retTab"></div><h4 style="margin-top:14px">Por hora</h4><div style="max-height:260px;overflow:auto" id="retHora"></div><h4 style="margin-top:14px">Avaliadores</h4><div class="chips" id="retAval"></div>' +
+          '<div class="prl"><button class="btn" id="retBaixar">⬇️ Baixar .xlsx (com resumos)</button></div></div></div>' +
         '<div class="card"><h4>Salvados x Descarte (opcional)</h4>' +
           '<div class="drop" id="retDrop">Arraste aqui o <b>RI ORDER REPORT</b> (.xlsx do Report Center)<br><small>ou clique para escolher</small></div><input type="file" id="retArq" accept=".xlsx,.csv,.zip" hidden>' +
           '<div class="dica">A % de avaria só vem nesse relatório (coluna <b>Damage Percentage</b>). Com ele, cada Liquidate vira <b>Descarte</b> (avaria acima de 81%) ou <b>Salvados</b>. Exporte com data de criação desde o dia 1 do mês passado até hoje. Sem ele, os Liquidate saem como “Liquidate (sem %)”.</div>' +
@@ -1416,24 +1424,99 @@
   $('retDrop').ondragover = function (e) { e.preventDefault(); this.classList.add('hv'); };
   $('retDrop').ondragleave = function () { this.classList.remove('hv'); };
   $('retDrop').ondrop = function (e) { e.preventDefault(); this.classList.remove('hv'); retArquivo(e.dataTransfer.files[0]); };
+  // ---------- copiar pra colar na planilha (sem jogar 1 por 1) ----------
+  var retCab = ['DATA', 'ORIGEM', 'BR', 'SKU', 'QUANTIDADE', 'REP', 'CONDIÇÃO', 'HANDOVER', 'SEMANA', '% AVARIA', 'RI', 'QC TASK', 'CONFERIR'];
+  var retR = null, retPar = null;
+  function retColadas() { var c = cfg.retColadas || {}, lim = Date.now() - 15 * 86400000; Object.keys(c).forEach(function (k) { if (c[k] < lim) delete c[k]; }); cfg.retColadas = c; return c; }
+  function retChave(l) { return l.qc + '|' + l.sku + '|' + l.cond; }
+  function retNovas() { var c = retColadas(); return retR ? retR.linhas.filter(function (l) { return !c[retChave(l)]; }) : []; }
+  function retLinhaTxt(l, extra) {
+    var limpa = function (v) { return String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' '); };
+    var v = [txtData(dataRecife(l.t)), 'FAILED DELIVED ', l.tn, l.sku, l.qtd, l.rep, l.cond, '', l.sem, l.pct === null ? '' : l.pct.toFixed(1).replace('.', ',') + '%'];
+    if (extra) v = v.concat([l.ri, l.qc, l.obs]);
+    return v.map(limpa).join('\t');
+  }
+  async function retCopiarTxt(txt) {
+    try { await navigator.clipboard.writeText(txt); return true; } catch (e) {}
+    var ta = document.createElement('textarea'); ta.value = txt; ta.style.cssText = 'position:fixed;left:-9999px'; document.body.appendChild(ta); ta.select();
+    var ok = false; try { ok = document.execCommand('copy'); } catch (e) {} ta.remove(); return ok;
+  }
+  async function retCopiar(ls, marcar) {
+    if (!ls.length) { $('retCopSt').innerHTML = 'Nada novo pra copiar — tudo já foi colado. ✅'; return; }
+    var extra = $('retExtra').checked, txt = ($('retCab').checked ? (extra ? retCab : retCab.slice(0, 10)).join('\t') + '\n' : '') + ls.map(function (l) { return retLinhaTxt(l, extra); }).join('\n');
+    if (!(await retCopiarTxt(txt))) { $('retCopSt').innerHTML = '❌ O navegador não deixou copiar. Tente de novo clicando no botão.'; return; }
+    if (marcar) { var c = retColadas(), t = Date.now(); ls.forEach(function (l) { c[retChave(l)] = t; }); salvarCfg(); }
+    $('retCopSt').innerHTML = '✅ <b>' + fmt(ls.length) + ' linhas copiadas.</b> Agora é só ir na planilha, clicar na primeira linha vazia da coluna DATA e apertar <b>Ctrl+V</b>.';
+    retPrev();
+  }
+  function retPrev() {
+    if (!retR) return;
+    var c = retColadas(), n = retNovas().length;
+    $('retCopNovas').textContent = '📋 Copiar só as novas (' + fmt(n) + ')';
+    var ult = retR.linhas.slice(-60).reverse();
+    $('retPrev').innerHTML = '<table class="tb"><tr><th></th>' + retCab.slice(0, 7).concat(['SEMANA']).map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr>' +
+      ult.map(function (l) { var nova = !c[retChave(l)]; return '<tr' + (nova ? '' : ' style="opacity:.5"') + '><td>' + (nova ? '🆕' : '✔️') + '</td><td>' + escH(txtData(dataRecife(l.t))) + '</td><td>FAILED DELIVED</td><td>' + escH(l.tn) + '</td><td>' + escH(l.sku) + '</td><td class="n">' + escH(l.qtd) + '</td><td>' + escH(l.rep) + '</td><td>' + escH(l.cond) + '</td><td class="n">' + l.sem + '</td></tr>'; }).join('') + '</table>' +
+      (retR.linhas.length > 60 ? '<div class="dica">Mostrando as 60 mais recentes de ' + fmt(retR.linhas.length) + ' (o copiar pega todas).</div>' : '');
+  }
+  $('retCopNovas').onclick = function () { retCopiar(retNovas(), true); };
+  $('retCopTudo').onclick = function () { retCopiar(retR ? retR.linhas : [], true); };
+  $('retMarcar').onclick = function () { if (!retR) return; var c = retColadas(), t = Date.now(); retR.linhas.forEach(function (l) { c[retChave(l)] = t; }); salvarCfg(); retPrev(); $('retCopSt').textContent = 'Tudo marcado como colado. Só as próximas avaliações vão aparecer como novas.'; };
+  $('retCab').checked = !!cfg.retCabOn; $('retExtra').checked = !!cfg.retExtraOn;
+  $('retCab').onchange = function () { cfg.retCabOn = this.checked; salvarCfg(); };
+  $('retExtra').onchange = function () { cfg.retExtraOn = this.checked; salvarCfg(); };
+
+  async function retRodar(de, ate, hi, hf, auto) {
+    var r = await retPuxar(de, ate, hi, hf);
+    retR = r; retPar = { de: de, ate: ate, hi: hi, hf: hf };
+    retUltimo = null;
+    retMostrar(r); retPrev();
+    retAviso((auto ? '🔄 ' + new Date().toLocaleTimeString('pt-BR').slice(0, 5) + ' · ' : '✅ ') + fmt(r.tasks) + ' avaliações → ' + fmt(r.linhas.length) + ' linhas · ' + fmt(retNovas().length) + ' novas pra colar' + (r.abertas ? ' · ' + r.abertas + ' QC ainda abertas (fora)' : '') + (r.falhas ? ' · ⚠️ ' + r.falhas + ' RIs não leram' : ''), 100);
+    return r;
+  }
+  // automático: puxa hoje na janela escolhida (T3 depois da meia-noite = janela que começou ontem)
+  var retTimer = null, retRodando = false;
+  function retJanelaHoje() {
+    var hi = $('retHi').value || '00:00', hf = $('retHf').value || '23:59', a = new Date(), m = a.getHours() * 60 + a.getMinutes();
+    var pi = hi.split(':').map(Number), pf = hf.split(':').map(Number), mi = pi[0] * 60 + pi[1], mf = pf[0] * 60 + pf[1];
+    if (mf < mi && m <= mf) a.setDate(a.getDate() - 1);
+    return { dia: isoDia(a), hi: hi, hf: hf };
+  }
+  async function retCicloAuto() {
+    if (retRodando) return; retRodando = true;
+    try { var j = retJanelaHoje(); $('retDe').value = j.dia; $('retAte').value = j.dia; await retRodar(j.dia, j.dia, j.hi, j.hf, true); }
+    catch (e) { retAviso('🔄 ' + e.message + ' (tento de novo no próximo ciclo)', 0); }
+    retRodando = false;
+  }
+  function retAutoLigar(on) {
+    clearInterval(retTimer); retTimer = null; cfg.retAutoOn = on; salvarCfg();
+    if (!on) { $('retAutoSt').innerHTML = 'Automático desligado.'; return; }
+    var min = Math.max(3, Math.min(60, Number($('retAutoMin').value) || 10)); cfg.retAutoMin = min;
+    retTimer = setInterval(retCicloAuto, min * 60000);
+    $('retAutoSt').innerHTML = '🔄 Ligado: puxa a cada ' + min + ' min (' + ($('retHi').value || '00:00') + ' → ' + ($('retHf').value || '23:59') + '). Deixe o WMS aberto; quando quiser, clique em <b>Copiar só as novas</b> e cole na planilha.';
+    retCicloAuto();
+  }
+  if (cfg.retAutoMin) $('retAutoMin').value = cfg.retAutoMin;
+  if (cfg.retHi) { $('retHi').value = cfg.retHi; $('retHf').value = cfg.retHf; }
+  $('retAuto').onchange = function () { cfg.retHi = $('retHi').value; cfg.retHf = $('retHf').value; retAutoLigar(this.checked); };
+  $('retAutoMin').onchange = function () { if ($('retAuto').checked) retAutoLigar(true); };
+  if (cfg.retAutoOn) { $('retAuto').checked = true; setTimeout(function () { retAutoLigar(true); }, 4000); }
+
   $('retGo').onclick = async function () {
     var b = this, de = $('retDe').value, ate = $('retAte').value, hi = $('retHi').value || '00:00', hf = $('retHf').value || '23:59', todoDia = hi === '00:00' && hf === '23:59';
     if (!de || !ate) { retAviso('Escolha as datas.', 0); return; }
     b.disabled = true; $('retRes').style.display = 'none';
     try {
       retAviso('Começando…', 2);
-      var r = await retPuxar(de, ate, hi, hf);
-      retAviso('Montando a planilha…', 97);
-      var nome = 'Avaliados Returns PE ' + ddmm(de) + (de !== ate ? ' a ' + ddmm(ate) : '') + (todoDia ? '' : ' ' + hi.replace(':', 'h') + '-' + hf.replace(':', 'h')) + '.xlsx';
-      var blob = await retGerar(r, de, ate);
-      retUltimo = { blob: blob, nome: nome };
-      baixarBlob(blob, nome);
-      retMostrar(r);
-      retAviso('✅ Pronto: ' + fmt(r.tasks) + ' avaliações → ' + fmt(r.linhas.length) + ' linhas' + (r.abertas ? ' · ' + r.abertas + ' QC ainda abertas (fora)' : '') + (r.falhas ? ' · ⚠️ ' + r.falhas + ' RIs não leram (veja CONFERIR)' : '') + (retAvaria ? '' : ' · sem RI Order Report: Liquidate ficou sem Salvados/Descarte'), 100);
+      cfg.retHi = hi; cfg.retHf = hf; salvarCfg();
+      await retRodar(de, ate, hi, hf, false);
     } catch (e) { retAviso('❌ ' + e.message, 0); }
     b.disabled = false;
   };
-  $('retBaixar').onclick = function () { if (retUltimo) baixarBlob(retUltimo.blob, retUltimo.nome); };
+  $('retBaixar').onclick = async function () {
+    if (!retR) return;
+    if (!retUltimo) { var p = retPar, todo = p.hi === '00:00' && p.hf === '23:59'; retUltimo = { blob: await retGerar(retR, p.de, p.ate), nome: 'Avaliados Returns PE ' + ddmm(p.de) + (p.de !== p.ate ? ' a ' + ddmm(p.ate) : '') + (todo ? '' : ' ' + p.hi.replace(':', 'h') + '-' + p.hf.replace(':', 'h')) + '.xlsx' }; }
+    baixarBlob(retUltimo.blob, retUltimo.nome);
+  };
 
   /* ===================== IMPRIMIR ETIQUETA (Print Tool do WMS, imprimindo pelo Chrome) ===================== */
   // Códigos tirados do próprio WMS (Print Tool). Tipos novos podem ser lidos da tela do Print Tool (botão "Buscar mais").
