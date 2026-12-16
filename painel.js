@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '1.18.0';
+  var VERSAO = '1.19.0';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   var ID = 'painel-qualidade-raiz';
   var ZONAS_PADRAO = ['AV', 'D', 'DEM', 'EXZO', 'MI', 'MO', 'OS', 'RO', 'TS', 'RTS'];
@@ -779,11 +779,13 @@
           '<h4><span class="n">1</span>Período</h4>' +
           '<div class="prl"><input type="date" id="retDe"> até <input type="date" id="retAte"></div>' +
           '<div class="prl"><button class="btn" data-ret="sem">Esta semana</button><button class="btn" data-ret="semp">Semana passada</button><button class="btn" data-ret="mes">Este mês</button></div>' +
+          '<div class="prl">das <input type="time" id="retHi" value="00:00"> às <input type="time" id="retHf" value="23:59"><button class="btn" data-reth="00:00|23:59">Dia todo</button><button class="btn" data-reth="06:00|13:59">T1</button><button class="btn" data-reth="14:00|21:59">T2</button><button class="btn" data-reth="22:00|05:59">T3</button></div>' +
+          '<div class="dica" style="margin-top:6px">O horário vale para cada dia do período. Se o fim for menor que o início (ex.: 22:00 → 05:59), vai até o dia seguinte.</div>' +
           '<h4><span class="n">2</span>Puxar</h4>' +
           '<div class="linha"><button class="imp" id="retGo">↩️ Puxar avaliados Returns</button></div>' +
           '<div class="prog" id="retProg" style="margin-top:14px"><div class="barra" style="background:#f1f2f4"><i id="retBarra" style="background:#EE4D2D"></i></div><div class="st" id="retSt" style="color:#374151"></div></div>' +
           '<div class="kpis"><div class="k"><b id="retK1">—</b><span>Avaliações (QC concluídas)</span></div><div class="k"><b id="retK2">—</b><span>Linhas na base</span></div><div class="k d"><b id="retK3">—</b><span>% Retorno ao estoque</span></div><div class="k"><b id="retK4">—</b><span>Liquidate (salvados + descarte)</span></div></div>' +
-          '<div id="retRes" style="display:none;margin-top:16px"><div style="max-height:260px;overflow:auto" id="retTab"></div><h4 style="margin-top:14px">Avaliadores</h4><div class="chips" id="retAval"></div>' +
+          '<div id="retRes" style="display:none;margin-top:16px"><div style="max-height:260px;overflow:auto" id="retTab"></div><h4 style="margin-top:14px">Por hora</h4><div style="max-height:260px;overflow:auto" id="retHora"></div><h4 style="margin-top:14px">Avaliadores</h4><div class="chips" id="retAval"></div>' +
           '<div class="prl"><button class="btn" id="retBaixar">⬇️ Baixar de novo</button></div></div></div>' +
         '<div class="card"><h4>Salvados x Descarte (opcional)</h4>' +
           '<div class="drop" id="retDrop">Arraste aqui o <b>RI ORDER REPORT</b> (.xlsx do Report Center)<br><small>ou clique para escolher</small></div><input type="file" id="retArq" accept=".xlsx,.csv,.zip" hidden>' +
@@ -1253,12 +1255,18 @@
     return { mapa: mapa, linhas: n };
   }
 
-  async function retPuxar(deIso, ateIso) {
-    var de = Math.floor(diaLocal(deIso).getTime() / 1000), ate = Math.floor(diaLocal(ateIso, true).getTime() / 1000);
-    if (ate < de) throw new Error('A data final é antes da inicial.');
-    // 1) QC tasks, dia a dia (o WMS devolve de 200 em 200)
+  async function retPuxar(deIso, ateIso, hi, hf) {
+    hi = hi || '00:00'; hf = hf || '23:59';
+    var d0 = diaLocal(deIso), d1 = diaLocal(ateIso);
+    if (d1 < d0) throw new Error('A data final é antes da inicial.');
+    var pi = hi.split(':').map(Number), pf = hf.split(':').map(Number), vira = pf[0] * 60 + pf[1] < pi[0] * 60 + pi[1];
+    // 1) QC tasks: uma janela por dia, no horário escolhido (o WMS devolve de 200 em 200)
     var tasks = {}, dias = [];
-    for (var t0 = de; t0 <= ate; t0 += 86400) dias.push([t0, Math.min(t0 + 86399, ate)]);
+    for (var d = new Date(d0); d <= d1; d.setDate(d.getDate() + 1)) {
+      var a = new Date(d.getFullYear(), d.getMonth(), d.getDate(), pi[0], pi[1], 0);
+      var b = new Date(d.getFullYear(), d.getMonth(), d.getDate() + (vira ? 1 : 0), pf[0], pf[1], 59);
+      dias.push([Math.floor(a.getTime() / 1000), Math.floor(b.getTime() / 1000)]);
+    }
     for (var di = 0; di < dias.length; di++) {
       var pag = 1, total = 1, vistos = 0;
       while (vistos < total && pag <= 50) {
@@ -1267,7 +1275,7 @@
         l.forEach(function (x) { tasks[x.task_id] = x; });
         if (!l.length) break; pag++;
       }
-      retAviso('Buscando avaliações… dia ' + (di + 1) + ' de ' + dias.length + ' (' + fmt(Object.keys(tasks).length) + ' QC tasks)', 5 + 20 * (di + 1) / dias.length);
+      retAviso('Buscando avaliações… ' + (dias.length > 1 ? 'dia ' + (di + 1) + ' de ' + dias.length : 'das ' + hi + ' às ' + hf) + ' (' + fmt(Object.keys(tasks).length) + ' QC tasks)', 5 + 20 * (di + 1) / dias.length);
     }
     var lista = Object.keys(tasks).map(function (k) { return tasks[k]; });
     var concluidas = lista.filter(function (x) { return x.task_status === 80; }), abertas = lista.length - concluidas.length;
@@ -1317,20 +1325,20 @@
       });
     });
     linhas.sort(function (a, b) { return a.t - b.t; });
-    linhas.forEach(function (l) { l.sem = semanaISO(dataRecife(l.t)); });
+    linhas.forEach(function (l) { var dt = dataRecife(l.t); l.sem = semanaISO(dt); l.hora = isoDia(dt) + ' ' + String(dt.getHours()).padStart(2, '0'); });
     return { linhas: linhas, tasks: concluidas.length, abertas: abertas, ris: ris.length, falhas: falhas.length };
   }
   function retResumo(linhas) {
-    var sem = {}, rep = {};
+    var sem = {}, rep = {}, hora = {};
     function soma(o, k) { if (!o[k]) o[k] = { linhas: 0, ret: 0, salv: 0, desc: 0, liq: 0, sem: 0 }; return o[k]; }
     linhas.forEach(function (l) {
-      [soma(sem, l.sem), soma(rep, l.rep)].forEach(function (x) {
+      [soma(sem, l.sem), soma(rep, l.rep), soma(hora, l.hora)].forEach(function (x) {
         x.linhas++;
         if (l.cond === 'Retorno ao estoque') x.ret++; else if (l.cond === 'Salvados') x.salv++; else if (l.cond === 'Descarte') x.desc++;
         else if (/^Liquidate/.test(l.cond)) x.liq++; else x.sem++;
       });
     });
-    return { sem: sem, rep: rep };
+    return { sem: sem, rep: rep, hora: hora };
   }
   function pctTxt(a, b) { return b ? (100 * a / b).toFixed(1).replace('.', ',') + '%' : '—'; }
   async function retGerar(r, deIso, ateIso) {
@@ -1340,9 +1348,11 @@
     var semL = Object.keys(rs.sem).sort(function (a, b) { return a - b; }).map(function (k) { var x = rs.sem[k]; return ['W' + k, x.linhas, x.ret, x.salv, x.desc, x.liq, x.sem, pctTxt(x.ret, x.linhas)]; });
     var repL = Object.keys(rs.rep).sort(function (a, b) { return rs.rep[b].linhas - rs.rep[a].linhas; }).map(function (k) { var x = rs.rep[k]; return [k, x.linhas, x.ret, x.salv, x.desc, x.liq, x.sem, pctTxt(x.ret, x.linhas)]; });
     var cabR = ['Semana', 'Linhas', 'Retorno ao estoque', 'Salvados', 'Descarte', 'Liquidate sem %', 'Sem decisão', '% Retorno'];
+    var horL = Object.keys(rs.hora).sort().map(function (k) { var x = rs.hora[k], p = k.split(' '); return [p[0].split('-').reverse().join('/'), p[1] + 'h', x.linhas, x.ret, x.salv, x.desc, x.liq, x.sem, pctTxt(x.ret, x.linhas)]; });
     return gerarXLSX([
       { nome: 'Base RFB', cab: cab, linhas: ls, op: { estiloCel: function (i, j) { return j === 0 ? 12 : j === 9 ? 13 : 0; } } },
       { nome: 'Resumo semanal', cab: cabR, linhas: semL },
+      { nome: 'Por hora', cab: ['Data', 'Hora'].concat(cabR.slice(1)), linhas: horL },
       { nome: 'Por avaliador', cab: ['Avaliador'].concat(cabR.slice(1)), linhas: repL }
     ]);
   }
@@ -1353,6 +1363,8 @@
     var linha = function (nome, x) { return '<tr><td><b>' + escH(nome) + '</b></td><td class="n">' + fmt(x.linhas) + '</td><td class="n">' + fmt(x.ret) + '</td><td class="n">' + fmt(x.salv) + '</td><td class="n">' + fmt(x.desc) + '</td>' + (tot.liq ? '<td class="n">' + fmt(x.liq) + '</td>' : '') + '<td class="n">' + fmt(x.sem) + '</td><td class="n"><b>' + pctTxt(x.ret, x.linhas) + '</b></td></tr>'; };
     var th = '<tr><th>Semana</th><th>Linhas</th><th>Retorno</th><th>Salvados</th><th>Descarte</th>' + (tot.liq ? '<th>Liquidate sem %</th>' : '') + '<th>Sem decisão</th><th>% Retorno</th></tr>';
     $('retTab').innerHTML = '<table class="tb">' + th + Object.keys(rs.sem).sort(function (a, b) { return a - b; }).map(function (k) { return linha('W' + k, rs.sem[k]); }).join('') + linha('Total', tot) + '</table>';
+    var umDia = Object.keys(rs.hora).every(function (k, i, a) { return k.slice(0, 10) === a[0].slice(0, 10); });
+    $('retHora').innerHTML = '<table class="tb">' + th.replace('Semana', 'Hora') + Object.keys(rs.hora).sort().map(function (k) { var p = k.split(' '); return linha((umDia ? '' : p[0].slice(8) + '/' + p[0].slice(5, 7) + ' ') + p[1] + 'h', rs.hora[k]); }).join('') + '</table>';
     $('retAval').innerHTML = Object.keys(rs.rep).sort(function (a, b) { return rs.rep[b].linhas - rs.rep[a].linhas; }).map(function (k) { return '<span class="chip">' + escH(k) + ' · ' + fmt(rs.rep[k].linhas) + '</span>'; }).join(' ');
     $('retRes').style.display = 'block';
   }
@@ -1365,6 +1377,7 @@
   }
   raiz.querySelectorAll('[data-ret]').forEach(function (b) { b.onclick = function () { retAtalho(b.dataset.ret); }; });
   retAtalho('mes');
+  raiz.querySelectorAll('[data-reth]').forEach(function (b) { b.onclick = function () { var p = b.dataset.reth.split('|'); $('retHi').value = p[0]; $('retHf').value = p[1]; }; });
   function retArquivo(f) {
     if (!f) return;
     $('retDrop').textContent = 'Lendo ' + f.name + '…';
@@ -1379,14 +1392,14 @@
   $('retDrop').ondragleave = function () { this.classList.remove('hv'); };
   $('retDrop').ondrop = function (e) { e.preventDefault(); this.classList.remove('hv'); retArquivo(e.dataTransfer.files[0]); };
   $('retGo').onclick = async function () {
-    var b = this, de = $('retDe').value, ate = $('retAte').value;
+    var b = this, de = $('retDe').value, ate = $('retAte').value, hi = $('retHi').value || '00:00', hf = $('retHf').value || '23:59', todoDia = hi === '00:00' && hf === '23:59';
     if (!de || !ate) { retAviso('Escolha as datas.', 0); return; }
     b.disabled = true; $('retRes').style.display = 'none';
     try {
       retAviso('Começando…', 2);
-      var r = await retPuxar(de, ate);
+      var r = await retPuxar(de, ate, hi, hf);
       retAviso('Montando a planilha…', 97);
-      var nome = 'Avaliados Returns PE ' + ddmm(de) + (de !== ate ? ' a ' + ddmm(ate) : '') + '.xlsx';
+      var nome = 'Avaliados Returns PE ' + ddmm(de) + (de !== ate ? ' a ' + ddmm(ate) : '') + (todoDia ? '' : ' ' + hi.replace(':', 'h') + '-' + hf.replace(':', 'h')) + '.xlsx';
       var blob = await retGerar(r, de, ate);
       retUltimo = { blob: blob, nome: nome };
       baixarBlob(blob, nome);
