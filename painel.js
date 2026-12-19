@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '1.22.0';
+  var VERSAO = '1.23.0';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   var ID = 'painel-qualidade-raiz';
   var ZONAS_PADRAO = ['AV', 'D', 'DEM', 'EXZO', 'MI', 'MO', 'OS', 'RO', 'TS', 'RTS'];
@@ -671,6 +671,7 @@
       '<button class="mi" data-v="nw">⚖️ Net Weight</button>' +
       '<button class="mi" data-v="prod">📈 Produtividade</button>' +
       '<button class="mi" data-v="ret">↩️ Avaliados Returns</button>' +
+      '<button class="mi" data-v="aloc">👷 Alocação</button>' +
       '<button class="mi" disabled title="Em breve">🔜 Próxima automação</button>' +
       '<div class="sec">Sistema</div><button class="mi" data-v="config">🛠️ Configurações</button>' +
       '<div class="rod">v' + VERSAO + (temApp ? (String(window.__painelApp).indexOf('ext-') === 0 ? ' · extensão ✓' : ' · app ✓') : '') + ' · roda com o seu login<button class="voltar" id="fechar">— Minimizar</button><button class="trancar" id="trancar">🔒 Bloquear painel</button></div>' +
@@ -799,14 +800,39 @@
         '<div class="card"><h4>👥 Pessoal por turno</h4>' +
           '<div class="prl"><label>Separar por turno: <select id="retTurno"><option value="">Todos (sem separar)</option><option>T1</option><option>T2</option><option>T3</option></select></label></div>' +
           '<div class="dica" id="retCfgSt">Carregando a lista de quem é de qual turno…</div>' +
-          '<div class="prl"><button class="btn" id="retCfgRec">🔄 Recarregar lista</button><button class="btn" id="retCfgEdit" style="display:none">✏️ Editar pessoal (só você)</button></div>' +
+          '<div class="prl"><button class="btn" id="retCfgEdit" style="display:none">✏️ Editar pessoal (só você)</button></div>' +
           '<div id="retCfgEd" style="display:none"><div class="dica">Um e-mail por linha. Se quiser, coloque o nome depois de ponto e vírgula: <b>fulano@shopee.com ; Fulano</b></div>' +
             '<label>T1</label><textarea id="retEdT1" style="min-height:90px"></textarea><label>T2</label><textarea id="retEdT2" style="min-height:90px"></textarea><label>T3</label><textarea id="retEdT3" style="min-height:90px"></textarea>' +
-            '<div class="prl"><button class="btn l" id="retCfgSalvar">💾 Salvar para todo mundo</button><button class="btn" id="retCfgCancelar">Cancelar</button></div></div>' +
+            '<div class="prl"><button class="btn l" id="retCfgSalvar">💾 Salvar</button><button class="btn" id="retCfgCancelar">Cancelar</button></div></div>' +
           '<h4 style="margin-top:18px">Salvados x Descarte (opcional)</h4>' +
           '<div class="drop" id="retDrop">Arraste aqui o <b>RI ORDER REPORT</b> (.xlsx do Report Center)<br><small>ou clique para escolher</small></div><input type="file" id="retArq" accept=".xlsx,.csv,.zip" hidden>' +
           '<div class="dica">A % de avaria só vem nesse relatório (coluna <b>Damage Percentage</b>). Com ele, cada Liquidate vira <b>Descarte</b> (avaria acima de 81%) ou <b>Salvados</b>. Exporte com data de criação desde o dia 1 do mês passado até hoje. Sem ele, os Liquidate saem como “Liquidate (sem %)”.</div>' +
           '<div class="dica">📌 Colunas: DATA (data real, dd/mm/aaaa hh:mm:ss) · ORIGEM · BR · SKU · QUANTIDADE · REP · CONDIÇÃO · HANDOVER · SEMANA (ISO = WEEKNUM(data;21)) · % AVARIA · RI · QC TASK · CONFERIR. % Retorno = linhas Retorno ao estoque ÷ todas as linhas.</div></div></div>' +
+      '</section>' +
+      '<section class="view" id="v-aloc"><h1>Alocação do meu pessoal</h1><p class="sub">Onde cada pessoa da sua lista está agora no WMS (Staff Allocation), quem está em idle, em break ou já deu scan out — e o idle calculado de cada um no turno.</p>' +
+        '<div class="eq"><div class="card">' +
+          '<h4><span class="n">1</span>Tempo real</h4>' +
+          '<div class="prl"><button class="imp" id="alTR">▶️ Ativar tempo real</button> a cada <input type="number" id="alSeg" min="20" max="600" value="60" style="width:70px"> s <button class="btn" id="alAgora">🔄 Atualizar agora</button></div>' +
+          '<div class="dica" id="alTRSt">Tempo real desligado.</div>' +
+          '<div class="kpis"><div class="k"><b id="alK1">—</b><span>🟢 Trabalhando</span></div><div class="k d"><b id="alK2">—</b><span>🟡 Idle agora</span></div><div class="k"><b id="alK3">—</b><span>☕ Break</span></div><div class="k"><b id="alK4">—</b><span>⚫ Fora / scan out</span></div></div>' +
+          '<div class="tbw" id="alTab" style="max-height:440px"></div>' +
+          '<h4><span class="n">2</span>Idle calculado</h4>' +
+          '<div class="prl"><input type="date" id="alDia"> das <input type="time" id="alHi" value="06:00"> às <input type="time" id="alHf" value="15:30"></div>' +
+          '<div class="prl"><button class="btn" data-alh="06:00|15:30">T1</button><button class="btn" data-alh="12:12|21:36">T2</button><button class="btn" data-alh="21:37|06:00">T3</button><button class="btn" data-alh="00:00|23:59">Dia todo</button></div>' +
+          '<div class="prl"><button class="imp" id="alIdle">⏱️ Ver idle calculado</button></div>' +
+          '<div class="prog" id="alProg" style="margin-top:12px"><div class="barra" style="background:#f1f2f4"><i id="alBarra" style="background:#EE4D2D"></i></div><div class="st" id="alIdleSt" style="color:#374151"></div></div>' +
+          '<div class="tbw" id="alIdleTab" style="max-height:440px"></div>' +
+          '<div class="dica">Idle calculado = tempo em IDLE ÷ (tempo no CD − break). Meta: idle até 8% (aproveitamento ≥ 92%). Scan in / scan out vêm do Staff Tracking do WMS.</div>' +
+        '</div>' +
+        '<div class="card"><h4>👥 Meu pessoal</h4>' +
+          '<div class="dica" id="alPessSt" style="margin-top:0"></div>' +
+          '<div id="alEdArea" style="display:none"><div class="dica">Um e-mail por linha. Nome opcional depois de ponto e vírgula: <b>fulano@shopee.com ; Fulano</b></div>' +
+            '<textarea id="alLista" style="min-height:240px"></textarea>' +
+            '<div class="prl"><button class="btn l" id="alSalvar">💾 Salvar lista</button><button class="btn" id="alPuxRet" title="Usa o dia e o horário do item 2">↩️ Puxar quem fez Returns</button></div>' +
+            '<div class="dica" id="alEdSt"></div></div>' +
+          '<div class="dica" id="alSoDono" style="display:none">Só o dono do painel pode mudar essa lista.</div>' +
+          '<div class="chips" id="alChips" style="margin-top:12px"></div>' +
+        '</div></div>' +
       '</section>' +
       '<section class="view" id="v-config"><h1>Configurações</h1><p class="sub">Ficam salvas neste navegador.</p><div class="card" style="max-width:560px">' +
         '<h3>On-Hand</h3><label>Zonas para remover (uma por linha)</label><textarea id="zonas"></textarea>' +
@@ -1435,36 +1461,19 @@
   var RET_DONO_SHA = 'dbfc332caad17602dacb624b11df191033078e16b3570651c7e98b38d2b046af';
   var retMapa = {}, retNomes = {};
   function retLg(x) { return String(x || '').trim().toLowerCase().split('@')[0]; }
-  async function retPlan(obj) {
-    var app = String(window.__painelApp || '');
-    if (!(temApp && /^ext-/.test(app) && !menorV(app.slice(4), '1.1.0'))) throw new Error('precisa da extensão do Painel Qualidade (1.1 ou mais nova) pra falar com a planilha');
-    var r = await ponte('planilha', { url: cfg.prodUrl || PROD_URL_PADRAO, corpo: JSON.stringify(obj) }), j;
-    try { j = JSON.parse(r.texto); } catch (e) { throw new Error('a planilha não respondeu (HTTP ' + r.status + ')'); }
-    if (!j.ok) throw new Error(j.erro || 'erro na planilha');
-    return j;
-  }
   function retCfgAplicar(j, aviso) {
     retMapa = {}; retNomes = {};
     (j.pessoas || []).forEach(function (p) { retMapa[retLg(p[0])] = p[1]; if (p[2]) retNomes[retLg(p[0])] = p[2]; });
-    (j.turnos || []).forEach(function (t) { raiz.querySelectorAll('[data-reth]').forEach(function (b) { if (b.textContent.trim() === t.t) b.dataset.reth = t.ini + '|' + t.fim; }); });
     var n = { T1: 0, T2: 0, T3: 0 }; Object.keys(retMapa).forEach(function (k) { n[retMapa[k]]++; });
-    $('retCfgSt').innerHTML = 'T1: <b>' + n.T1 + '</b> pessoas · T2: <b>' + n.T2 + '</b> · T3: <b>' + n.T3 + '</b>' + (j.turnos && j.turnos.length ? '<br>Horários: ' + j.turnos.map(function (t) { return t.t + ' ' + t.ini + '→' + t.fim; }).join(' · ') : '') + (aviso ? '<br>' + aviso : '');
+    $('retCfgSt').innerHTML = 'T1: <b>' + n.T1 + '</b> pessoas · T2: <b>' + n.T2 + '</b> · T3: <b>' + n.T3 + '</b> · lista salva neste painel' + (aviso ? '<br>' + aviso : '');
     retTela();
   }
-  async function retCfgCarregar() {
-    $('retCfgSt').textContent = 'Carregando a lista…';
-    try { var j = await retPlan({ retcfgLer: 1 }); cfg.retCfgCache = { turnos: j.turnos, pessoas: j.pessoas, em: Date.now() }; salvarCfg(); retCfgAplicar(j); }
-    catch (e) {
-      if (cfg.retCfgCache) retCfgAplicar(cfg.retCfgCache, '⚠️ Não consegui atualizar (' + escH(e.message) + '). Usando a última lista de ' + new Date(cfg.retCfgCache.em).toLocaleString('pt-BR').slice(0, 17) + '.');
-      else $('retCfgSt').innerHTML = '⚠️ Não consegui ler a lista: ' + escH(e.message) + '. Sem a lista, “Separar por turno” não funciona.';
-    }
-  }
+  function retCfgCarregar() { retCfgAplicar(cfg.retPessoal || { pessoas: [] }); }
   async function retSouDono() { try { return (await sha256(String(prEmailAuto() || '').trim().toLowerCase())) === RET_DONO_SHA; } catch (e) { return false; } }
   retSouDono().then(function (d) { if (d) $('retCfgEdit').style.display = ''; });
-  $('retCfgRec').onclick = retCfgCarregar;
   $('retCfgEdit').onclick = function () {
     ['T1', 'T2', 'T3'].forEach(function (t) {
-      $('retEd' + t).value = ((cfg.retCfgCache && cfg.retCfgCache.pessoas) || []).filter(function (p) { return p[1] === t; }).map(function (p) { return (p[3] || p[0]) + (p[2] ? ' ; ' + p[2] : ''); }).join('\n');
+      $('retEd' + t).value = ((cfg.retPessoal && cfg.retPessoal.pessoas) || []).filter(function (p) { return p[1] === t; }).map(function (p) { return (p[3] || p[0]) + (p[2] ? ' ; ' + p[2] : ''); }).join('\n');
     });
     $('retCfgEd').style.display = 'block';
   };
@@ -1475,14 +1484,11 @@
     ['T1', 'T2', 'T3'].forEach(function (t) {
       $('retEd' + t).value.split(/\n/).forEach(function (l) { var p = l.split(/[;\t]/); var em = (p[0] || '').trim(); if (em) lista.push([em, t, (p[1] || '').trim()]); });
     });
-    b.disabled = true; $('retCfgSt').textContent = 'Salvando…';
-    try {
-      if (!cfg.prodTok) throw new Error('falta o token da planilha (aba Produtividade → quadro da direita)');
-      var j = await retPlan({ token: cfg.prodTok, quem: prEmailAuto(), retcfgSalvar: lista });
-      cfg.retCfgCache = { turnos: j.turnos, pessoas: j.pessoas, em: Date.now() }; salvarCfg();
-      $('retCfgEd').style.display = 'none'; retCfgAplicar(j, '✅ Salvo na planilha (aba Returns Config). Vale pra todo mundo.');
-    } catch (e) { $('retCfgSt').innerHTML = '❌ Não salvou: ' + escH(e.message); }
-    b.disabled = false;
+    var vistos = {}, pess = [];
+    lista.forEach(function (x) { var lg = retLg(x[0]); if (!lg || vistos[lg]) return; vistos[lg] = 1; pess.push([lg, x[1], x[2], x[0].toLowerCase()]); });
+    cfg.retPessoal = { pessoas: pess, em: Date.now() }; salvarCfg();
+    $('retCfgEd').style.display = 'none';
+    retCfgAplicar(cfg.retPessoal, '✅ Salvo: ' + pess.length + ' pessoas.');
   };
   $('retTurno').value = cfg.retTurnoSel || '';
   $('retTurno').onchange = function () { cfg.retTurnoSel = this.value; salvarCfg(); retTela(); };
@@ -1517,7 +1523,7 @@
     $('retK1l').textContent = t ? 'Avaliações do ' + t + ' · total no horário (todos): ' + fmt(ps.tot.q) : 'Avaliações (QC concluídas)';
     retPrev();
   }
-  setTimeout(retCfgCarregar, 2500);
+  retCfgCarregar();
 
   // ---------- copiar pra colar na planilha (sem jogar 1 por 1) ----------
   var retCab = ['DATA', 'ORIGEM', 'BR', 'SKU', 'QUANTIDADE', 'REP', 'CONDIÇÃO', 'HANDOVER', 'SEMANA', '% AVARIA', 'RI', 'QC TASK', 'CONFERIR'];
@@ -1612,6 +1618,191 @@
     if (!retUltimo) { var p = retPar, todo = p.hi === '00:00' && p.hf === '23:59'; var tsel = $('retTurno').value; retUltimo = { blob: await retGerar({ linhas: retFiltradas() }, p.de, p.ate), nome: 'Avaliados Returns PE ' + (tsel ? tsel + ' ' : '') + ddmm(p.de) + (p.de !== p.ate ? ' a ' + ddmm(p.ate) : '') + (todo ? '' : ' ' + p.hi.replace(':', 'h') + '-' + p.hf.replace(':', 'h')) + '.xlsx' }; }
     baixarBlob(retUltimo.blob, retUltimo.nome);
   };
+
+  /* ===================== ALOCAÇÃO (Staff Allocation + Staff Tracking do WMS) ===================== */
+  var DS = '/api/v2/apps/dashboard/labor/dsstaff/';
+  function alLg(x) { return String(x || '').trim().toLowerCase().split('@')[0]; }
+  function alPess() { return (cfg.alPessoal || []); }   // [[email, nome], ...]
+  function alNome(p) { return p[1] || alLg(p[0]); }
+  function hhmm(u) { if (!u) return '—'; var d = new Date(u * 1000); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  function dur(sg) { sg = Math.max(0, Math.round(sg || 0)); var h = Math.floor(sg / 3600), m = Math.floor(sg % 3600 / 60); return h + 'h' + String(m).padStart(2, '0'); }
+  async function alGet(c) { for (var t = 1; ; t++) { try { return await wms('GET', c); } catch (e) { if (/Sessão|permiss|Permission/i.test(e.message) || t >= 3) throw e; await esperar(1200 * t); } } }
+  // todo mundo que está com scan in agora (aba TOTAL do Staff Allocation)
+  async function alAlocacao() {
+    var todos = [], pg = 1, n = 100, total = 1;
+    while (todos.length < total && pg <= 40) {
+      var d;
+      try { d = await alGet(DS + 'search_staff_allocation?activity_operation=1&pageno=' + pg + '&count=' + n); }
+      catch (e) { if (n !== 24 && pg === 1 && !/Sessão/.test(e.message)) { n = 24; continue; } throw e; }
+      var l = d.list || []; total = d.total || 0; todos = todos.concat(l);
+      if (!l.length) break; pg++;
+    }
+    return todos;
+  }
+  // staff_no de cada e-mail (fica guardado)
+  async function alStaffNo(email) {
+    var em = String(email).toLowerCase(), cache = cfg.alStaffNo || (cfg.alStaffNo = {});
+    if (cache[em]) return cache[em];
+    var d = await alGet(DS + 'search_staff_no?key=' + encodeURIComponent(alLg(em)) + '&pageno=1&count=10');
+    var x = (d.list || []).filter(function (s) { return String(s.staff_email).toLowerCase() === em || alLg(s.staff_email) === alLg(em); })[0];
+    if (x) { cache[em] = x.staff_no; salvarCfg(); return x.staff_no; }
+    return null;
+  }
+  async function alTracking(email, de, ate) {
+    var no = await alStaffNo(email); if (!no) return { erro: 'não achei no WMS' };
+    var d = await alGet(DS + 'search_staff_tracking?staff_no=' + no + '&from_time=' + de + '&to_time=' + ate + '&pageno=1&count=24');
+    var l = d.list || [];
+    if (!l.length) return { vazio: true, staff_no: no };
+    var r = { staff_no: no, work: 0, brk: 0, wh: 0, idle: 0, ret: 0, inb: 0, outb: 0, inv: 0, oth: 0, sin: 0, sout: 0 };
+    l.forEach(function (x) {
+      r.work += x.work_time || 0; r.brk += x.break_time || 0; r.wh += x.warehouse_time || 0; r.idle += x.idle_time || 0; r.ret += x.return_inbound_time || 0;
+      r.inb += x.inbound_time || 0; r.outb += x.outbound_time || 0; r.inv += x.inventory_time || 0; r.oth += x.others_time || 0;
+      if (x.scan_in_time && (!r.sin || x.scan_in_time < r.sin)) r.sin = x.scan_in_time;
+      if (x.scan_out_time && x.scan_out_time > r.sout) r.sout = x.scan_out_time;
+    });
+    return r;
+  }
+
+  // ---------- lista do meu pessoal (só o dono edita; fica salva neste painel) ----------
+  function alPessTela() {
+    var ps = alPess();
+    $('alPessSt').innerHTML = ps.length ? '<b>' + ps.length + '</b> pessoas na lista.' : 'Nenhuma pessoa na lista ainda.';
+    $('alChips').innerHTML = ps.map(function (p) { return '<span class="chip">' + escH(alNome(p)) + '</span>'; }).join(' ');
+    $('alLista').value = ps.map(function (p) { return p[0] + (p[1] ? ' ; ' + p[1] : ''); }).join('\n');
+  }
+  retSouDono().then(function (d) { $('alEdArea').style.display = d ? 'block' : 'none'; $('alSoDono').style.display = d ? 'none' : 'block'; });
+  $('alSalvar').onclick = async function () {
+    if (!(await retSouDono())) { $('alEdSt').textContent = 'Só o dono do painel pode mudar essa lista.'; return; }
+    var vistos = {}, ps = [];
+    $('alLista').value.split(/\n/).forEach(function (l) {
+      var p = l.split(/[;\t]/), em = (p[0] || '').trim().toLowerCase(), lg = alLg(em);
+      if (!lg || vistos[lg]) return; vistos[lg] = 1; ps.push([em, (p[1] || '').trim()]);
+    });
+    cfg.alPessoal = ps; salvarCfg(); alPessTela();
+    $('alEdSt').innerHTML = '✅ Lista salva: ' + ps.length + ' pessoas.';
+    if (alTRon) alAtualizar();
+  };
+  // quem fez avaliação de Returns (QC) no dia/horário do item 2 → entra na lista (falta clicar Salvar)
+  async function alQC(de, ate) {
+    var tasks = {}, pag = 1, total = 1, vistos = 0;
+    while (vistos < total && pag <= 50) {
+      var d = await alGet('/api/apps/process/returninbound/taskcenter/qctask/search_qc_task?ctime_from=' + de + '&ctime_to=' + ate + '&pageno=' + pag + '&count=200&task_type=2');
+      var l = d.list || []; total = d.total || 0; vistos += l.length;
+      l.forEach(function (x) { if (x.task_status === 80) tasks[x.task_id] = String(x.operator || x.created_by || '').toLowerCase(); });
+      if (!l.length) break; pag++;
+    }
+    var por = {}; Object.keys(tasks).forEach(function (k) { var em = tasks[k]; if (em) por[em] = (por[em] || 0) + 1; });
+    return por;
+  }
+  function alJanela() {
+    var dia = $('alDia').value || isoDia(new Date()), hi = $('alHi').value || '00:00', hf = $('alHf').value || '23:59';
+    var pi = hi.split(':').map(Number), pf = hf.split(':').map(Number), z = dia.split('-').map(Number), vira = pf[0] * 60 + pf[1] < pi[0] * 60 + pi[1];
+    var a = Math.floor(new Date(z[0], z[1] - 1, z[2], pi[0], pi[1], 0).getTime() / 1000), b = Math.floor(new Date(z[0], z[1] - 1, z[2] + (vira ? 1 : 0), pf[0], pf[1], 59).getTime() / 1000);
+    return { de: a, ate: Math.min(b, Math.floor(Date.now() / 1000)), fimJanela: b, txt: dia.split('-').reverse().join('/') + ' ' + hi + '→' + hf };
+  }
+  $('alPuxRet').onclick = async function () {
+    var b = this; b.disabled = true; $('alEdSt').textContent = 'Buscando quem avaliou Returns…';
+    try {
+      var j = alJanela(), por = await alQC(j.de, j.ate), atuais = {}, add = 0, linhas = $('alLista').value.split(/\n/).filter(function (l) { return l.trim(); });
+      linhas.forEach(function (l) { atuais[alLg(l.split(/[;\t]/)[0])] = 1; });
+      Object.keys(por).sort(function (x, y) { return por[y] - por[x]; }).forEach(function (em) { if (!atuais[alLg(em)]) { linhas.push(em); atuais[alLg(em)] = 1; add++; } });
+      $('alLista').value = linhas.join('\n');
+      $('alEdSt').innerHTML = Object.keys(por).length + ' pessoas avaliaram Returns em ' + j.txt + ' · <b>' + add + ' novas</b> colocadas na lista. Confira e clique em <b>Salvar lista</b>.';
+    } catch (e) { $('alEdSt').textContent = '❌ ' + e.message; }
+    b.disabled = false;
+  };
+
+  // ---------- tempo real ----------
+  var alTRon = false, alTimer = null, alRodando = false, alForaCache = {};
+  function alStatus(x) {
+    var a = String(x.act_name || '');
+    if (/^idle$/i.test(a)) return { k: 'idle', t: '🟡 Idle' };
+    if (/break|meal|lunch|rest/i.test(a)) return { k: 'brk', t: '☕ ' + a };
+    return { k: 'trab', t: '🟢 ' + a };
+  }
+  async function alAtualizar() {
+    if (alRodando) return; alRodando = true;
+    try {
+      var ps = alPess();
+      if (!ps.length) { $('alTRSt').textContent = 'Coloque o seu pessoal na lista da direita.'; return; }
+      var todos = await alAlocacao(), mapa = {};
+      todos.forEach(function (x) { mapa[alLg(x.staff_email)] = x; });
+      var agora = Math.floor(Date.now() / 1000), cont = { trab: 0, idle: 0, brk: 0, fora: 0 }, linhas = [];
+      var fora = ps.filter(function (p) { return !mapa[alLg(p[0])]; });
+      // quem não está no Staff Allocation: busca o último scan in / scan out (guardado por 5 min)
+      await emParalelo(fora, 4, async function (p) {
+        var c = alForaCache[p[0]]; if (c && agora - c.em < 300) return;
+        try { alForaCache[p[0]] = { em: agora, r: await alTracking(p[0], agora - 30 * 3600, agora) }; } catch (e) { if (/Sessão/.test(e.message)) throw e; alForaCache[p[0]] = { em: agora, r: { erro: e.message } }; }
+      });
+      ps.forEach(function (p) {
+        var x = mapa[alLg(p[0])];
+        if (x) {
+          var st = alStatus(x); cont[st.k]++;
+          if (x.staff_no) { cfg.alStaffNo = cfg.alStaffNo || {}; cfg.alStaffNo[p[0].toLowerCase()] = x.staff_no; }
+          linhas.push({ o: st.k === 'idle' ? 0 : st.k === 'brk' ? 1 : 2, h: '<tr' + (st.k === 'idle' ? ' style="background:#fff7e6"' : '') + '><td><b>' + escH(alNome(p)) + '</b></td><td>' + escH(st.t) + '</td><td>' + escH(x.operation_name || '') + (x.act_type_name ? ' <small>(' + escH(x.act_type_name) + ')</small>' : '') + '</td><td>' + escH(x.last_act_name || '—') + '</td><td>' + hhmm(x.mtime) + '</td><td>—</td></tr>' });
+        } else {
+          cont.fora++;
+          var r = (alForaCache[p[0]] || {}).r || {}, so = r.sout && r.sout >= (r.sin || 0) ? r.sout : 0;
+          var txt = r.erro ? '⚠️ ' + r.erro : so ? '⚫ Scan out' : r.sin ? '⚫ Fora do Staff Allocation' : '⚫ Sem scan in';
+          linhas.push({ o: 3, h: '<tr style="opacity:.6"><td><b>' + escH(alNome(p)) + '</b></td><td>' + escH(txt) + '</td><td>—</td><td>—</td><td>' + (r.sin ? 'scan in ' + hhmm(r.sin) : '—') + '</td><td><b>' + (so ? hhmm(so) : '—') + '</b></td></tr>' });
+        }
+      });
+      salvarCfg();
+      linhas.sort(function (a, b) { return a.o - b.o; });
+      $('alK1').textContent = cont.trab; $('alK2').textContent = cont.idle; $('alK3').textContent = cont.brk; $('alK4').textContent = cont.fora;
+      $('alTab').innerHTML = '<table class="tb"><tr><th>Pessoa</th><th>Agora</th><th>Operação</th><th>Atividade anterior</th><th>Visto às</th><th>Scan out</th></tr>' + linhas.map(function (l) { return l.h; }).join('') +
+        '<tr style="background:#f1f2f4"><td><b>Total</b></td><td colspan="5"><b>' + ps.length + ' pessoas</b> · 🟢 ' + cont.trab + ' trabalhando · 🟡 ' + cont.idle + ' idle · ☕ ' + cont.brk + ' break · ⚫ ' + cont.fora + ' fora</td></tr></table>';
+      $('alTRSt').innerHTML = (alTRon ? '🔴 Tempo real ligado · ' : '') + 'atualizado às ' + new Date().toLocaleTimeString('pt-BR') + ' · ' + todos.length + ' pessoas com scan in no CD agora';
+    } catch (e) { $('alTRSt').textContent = '❌ ' + e.message + (alTRon ? ' (tento de novo no próximo ciclo)' : ''); }
+    finally { alRodando = false; }
+  }
+  function alLigar(on) {
+    alTRon = on; cfg.alTRon = on; clearInterval(alTimer); alTimer = null;
+    var sg = Math.max(20, Math.min(600, Number($('alSeg').value) || 60)); cfg.alSeg = sg; salvarCfg();
+    $('alTR').textContent = on ? '⏸️ Desativar tempo real' : '▶️ Ativar tempo real';
+    $('alTR').classList.toggle('off', on);
+    if (on) { alTimer = setInterval(alAtualizar, sg * 1000); alAtualizar(); } else $('alTRSt').textContent = 'Tempo real desligado.';
+  }
+  $('alTR').onclick = function () { alLigar(!alTRon); };
+  $('alSeg').value = cfg.alSeg || 60;
+  $('alSeg').onchange = function () { if (alTRon) alLigar(true); };
+  $('alAgora').onclick = alAtualizar;
+
+  // ---------- idle calculado ----------
+  $('alDia').value = isoDia(new Date());
+  raiz.querySelectorAll('[data-alh]').forEach(function (b) { b.onclick = function () { var p = b.dataset.alh.split('|'); $('alHi').value = p[0]; $('alHf').value = p[1]; }; });
+  function alAviso(t, pct) { $('alProg').classList.add('on'); $('alIdleSt').textContent = t; if (pct != null) $('alBarra').style.width = Math.min(100, pct) + '%'; }
+  $('alIdle').onclick = async function () {
+    var b = this, ps = alPess();
+    if (!ps.length) { alAviso('Coloque o seu pessoal na lista da direita.', 0); return; }
+    b.disabled = true; $('alIdleTab').innerHTML = '';
+    try {
+      var j = alJanela(), res = {}, qc = {};
+      if (j.ate <= j.de) throw new Error('Esse horário ainda não começou.');
+      alAviso('Buscando avaliações de Returns…', 3);
+      try { qc = await alQC(j.de, j.ate); } catch (e) { if (/Sessão/.test(e.message)) throw e; }
+      await emParalelo(ps, 4, async function (p) {
+        try { res[p[0]] = await alTracking(p[0], j.de, j.ate); } catch (e) { if (/Sessão/.test(e.message)) throw e; res[p[0]] = { erro: e.message }; }
+      }, function (f, n) { alAviso('Calculando idle… ' + f + ' de ' + n, 5 + 93 * f / n); });
+      var T = { wh: 0, brk: 0, work: 0, idle: 0, ret: 0, qc: 0 }, linhas = ps.map(function (p) {
+        var r = res[p[0]] || {}, q = 0;
+        Object.keys(qc).forEach(function (em) { if (alLg(em) === alLg(p[0])) q += qc[em]; });
+        if (r.erro || r.vazio) return { o: 1e9, h: '<tr style="opacity:.55"><td><b>' + escH(alNome(p)) + '</b></td><td colspan="8">' + (r.erro ? '⚠️ ' + escH(r.erro) : 'Sem scan in nesse horário') + '</td><td class="n">' + (q || '—') + '</td></tr>' };
+        var base = Math.max(1, r.wh - r.brk), pct = 100 * r.idle / base, ruim = pct > 8;
+        T.wh += r.wh; T.brk += r.brk; T.work += r.work; T.idle += r.idle; T.ret += r.ret; T.qc += q;
+        var aberto = !r.sout || r.sout < r.sin;
+        return { o: -pct, h: '<tr><td><b>' + escH(alNome(p)) + '</b></td><td>' + hhmm(r.sin) + '</td><td>' + (aberto ? '<small>ainda no CD</small>' : '<b>' + hhmm(r.sout) + '</b>') + '</td><td class="n">' + dur(r.wh) + '</td><td class="n">' + dur(r.brk) + '</td><td class="n">' + dur(r.work) + '</td><td class="n">' + dur(r.ret) + '</td><td class="n">' + dur(r.idle) + '</td><td class="n" style="background:' + (ruim ? '#fde8e8;color:#b42318' : '#e7f6ec;color:#067647') + '">' + pct.toFixed(1).replace('.', ',') + '%</td><td class="n">' + (q || '—') + '</td></tr>' };
+      });
+      linhas.sort(function (a, b) { return a.o - b.o; });
+      var pT = 100 * T.idle / Math.max(1, T.wh - T.brk);
+      $('alIdleTab').innerHTML = '<table class="tb"><tr><th>Pessoa</th><th>Scan in</th><th>Scan out</th><th>No CD</th><th>Break</th><th>Trabalho</th><th>Returns</th><th>Idle</th><th>% Idle</th><th>QC Returns</th></tr>' + linhas.map(function (l) { return l.h; }).join('') +
+        '<tr style="background:#f1f2f4"><td><b>Total</b></td><td></td><td></td><td class="n"><b>' + dur(T.wh) + '</b></td><td class="n"><b>' + dur(T.brk) + '</b></td><td class="n"><b>' + dur(T.work) + '</b></td><td class="n"><b>' + dur(T.ret) + '</b></td><td class="n"><b>' + dur(T.idle) + '</b></td><td class="n"><b>' + pT.toFixed(1).replace('.', ',') + '%</b></td><td class="n"><b>' + (T.qc || '—') + '</b></td></tr></table>';
+      alAviso('✅ ' + j.txt + ' · idle do time: ' + pT.toFixed(1).replace('.', ',') + '% (aproveitamento ' + (100 - pT).toFixed(1).replace('.', ',') + '%)', 100);
+    } catch (e) { alAviso('❌ ' + e.message, 0); }
+    b.disabled = false;
+  };
+  alPessTela();
+  if (cfg.alTRon) setTimeout(function () { alLigar(true); }, 3000);
 
   /* ===================== IMPRIMIR ETIQUETA (Print Tool do WMS, imprimindo pelo Chrome) ===================== */
   // Códigos tirados do próprio WMS (Print Tool). Tipos novos podem ser lidos da tela do Print Tool (botão "Buscar mais").
