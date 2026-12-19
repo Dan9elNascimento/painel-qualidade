@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '1.23.0';
+  var VERSAO = '1.24.0';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   var ID = 'painel-qualidade-raiz';
   var ZONAS_PADRAO = ['AV', 'D', 'DEM', 'EXZO', 'MI', 'MO', 'OS', 'RO', 'TS', 'RTS'];
@@ -816,13 +816,15 @@
           '<div class="dica" id="alTRSt">Tempo real desligado.</div>' +
           '<div class="kpis"><div class="k"><b id="alK1">—</b><span>🟢 Trabalhando</span></div><div class="k d"><b id="alK2">—</b><span>🟡 Idle agora</span></div><div class="k"><b id="alK3">—</b><span>☕ Break</span></div><div class="k"><b id="alK4">—</b><span>⚫ Fora / scan out</span></div></div>' +
           '<div class="tbw" id="alTab" style="max-height:440px"></div>' +
-          '<h4><span class="n">2</span>Idle calculado</h4>' +
-          '<div class="prl"><input type="date" id="alDia"> das <input type="time" id="alHi" value="06:00"> às <input type="time" id="alHf" value="15:30"></div>' +
+          '<h4><span class="n">2</span>Idle calculado (só de quem fez Returns)</h4>' +
+          '<div class="prl"><input type="date" id="alDe"> até <input type="date" id="alAte"><button class="btn" data-ald="0">Hoje</button><button class="btn" data-ald="1">Ontem</button><button class="btn" data-ald="7">Últimos 7 dias</button><button class="btn" data-ald="sem">Esta semana</button></div>' +
+          '<div class="prl">todo dia das <input type="time" id="alHi" value="06:00"> às <input type="time" id="alHf" value="15:30"></div>' +
           '<div class="prl"><button class="btn" data-alh="06:00|15:30">T1</button><button class="btn" data-alh="12:12|21:36">T2</button><button class="btn" data-alh="21:37|06:00">T3</button><button class="btn" data-alh="00:00|23:59">Dia todo</button></div>' +
-          '<div class="prl"><button class="imp" id="alIdle">⏱️ Ver idle calculado</button></div>' +
+          '<div class="prl">Quem entra: <select id="alQuem"><option value="lista">Meu pessoal que fez Returns</option><option value="todos">Todo mundo que fez Returns</option></select></div>' +
+          '<div class="prl"><button class="imp" id="alIdle">⏱️ Ver idle calculado</button><button class="btn" id="alXlsx" style="display:none">⬇️ Baixar .xlsx</button></div>' +
           '<div class="prog" id="alProg" style="margin-top:12px"><div class="barra" style="background:#f1f2f4"><i id="alBarra" style="background:#EE4D2D"></i></div><div class="st" id="alIdleSt" style="color:#374151"></div></div>' +
-          '<div class="tbw" id="alIdleTab" style="max-height:440px"></div>' +
-          '<div class="dica">Idle calculado = tempo em IDLE ÷ (tempo no CD − break). Meta: idle até 8% (aproveitamento ≥ 92%). Scan in / scan out vêm do Staff Tracking do WMS.</div>' +
+          '<div id="alIdleRes"></div>' +
+          '<div class="dica">Idle calculado = tempo em IDLE ÷ (tempo no CD − break), contando <b>só as pessoas nos dias em que fizeram avaliação de Returns (QC)</b> dentro do horário. Meta: idle até 8% (aproveitamento ≥ 92%). Scan in / scan out e alocação vêm do Staff Tracking do WMS.</div>' +
         '</div>' +
         '<div class="card"><h4>👥 Meu pessoal</h4>' +
           '<div class="dica" id="alPessSt" style="margin-top:0"></div>' +
@@ -1694,8 +1696,18 @@
     var por = {}; Object.keys(tasks).forEach(function (k) { var em = tasks[k]; if (em) por[em] = (por[em] || 0) + 1; });
     return por;
   }
+  function alJanelas() {
+    var de = $('alDe').value || isoDia(new Date()), ate = $('alAte').value || de, hi = $('alHi').value || '00:00', hf = $('alHf').value || '23:59';
+    if (ate < de) { var t = de; de = ate; ate = t; }
+    var pi = hi.split(':').map(Number), pf = hf.split(':').map(Number), vira = pf[0] * 60 + pf[1] < pi[0] * 60 + pi[1], agora = Math.floor(Date.now() / 1000), out = [];
+    for (var d = diaLocal(de); isoDia(d) <= ate && out.length < 62; d.setDate(d.getDate() + 1)) {
+      var a = Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate(), pi[0], pi[1], 0).getTime() / 1000), b = Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate() + (vira ? 1 : 0), pf[0], pf[1], 59).getTime() / 1000);
+      if (a < agora) out.push({ dia: isoDia(d), de: a, ate: Math.min(b, agora) });
+    }
+    return out;
+  }
   function alJanela() {
-    var dia = $('alDia').value || isoDia(new Date()), hi = $('alHi').value || '00:00', hf = $('alHf').value || '23:59';
+    var dia = $('alDe').value || isoDia(new Date()), hi = $('alHi').value || '00:00', hf = $('alHf').value || '23:59';
     var pi = hi.split(':').map(Number), pf = hf.split(':').map(Number), z = dia.split('-').map(Number), vira = pf[0] * 60 + pf[1] < pi[0] * 60 + pi[1];
     var a = Math.floor(new Date(z[0], z[1] - 1, z[2], pi[0], pi[1], 0).getTime() / 1000), b = Math.floor(new Date(z[0], z[1] - 1, z[2] + (vira ? 1 : 0), pf[0], pf[1], 59).getTime() / 1000);
     return { de: a, ate: Math.min(b, Math.floor(Date.now() / 1000)), fimJanela: b, txt: dia.split('-').reverse().join('/') + ' ' + hi + '→' + hf };
@@ -1703,7 +1715,10 @@
   $('alPuxRet').onclick = async function () {
     var b = this; b.disabled = true; $('alEdSt').textContent = 'Buscando quem avaliou Returns…';
     try {
-      var j = alJanela(), por = await alQC(j.de, j.ate), atuais = {}, add = 0, linhas = $('alLista').value.split(/\n/).filter(function (l) { return l.trim(); });
+      var js = alJanelas(), por = {}, j = { txt: ($('alDe').value || '').split('-').reverse().join('/') + ' a ' + ($('alAte').value || '').split('-').reverse().join('/') };
+      if (!js.length) throw new Error('Esse período ainda não começou.');
+      for (var i = 0; i < js.length; i++) { var pd = await alQC(js[i].de, js[i].ate); Object.keys(pd).forEach(function (k) { por[k] = (por[k] || 0) + pd[k]; }); }
+      var atuais = {}, add = 0, linhas = $('alLista').value.split(/\n/).filter(function (l) { return l.trim(); });
       linhas.forEach(function (l) { atuais[alLg(l.split(/[;\t]/)[0])] = 1; });
       Object.keys(por).sort(function (x, y) { return por[y] - por[x]; }).forEach(function (em) { if (!atuais[alLg(em)]) { linhas.push(em); atuais[alLg(em)] = 1; add++; } });
       $('alLista').value = linhas.join('\n');
@@ -1769,37 +1784,99 @@
   $('alAgora').onclick = alAtualizar;
 
   // ---------- idle calculado ----------
-  $('alDia').value = isoDia(new Date());
+  function alAtalho(q) {
+    var h = new Date(), de = new Date(h), ate = new Date(h);
+    if (q === '1') { de.setDate(h.getDate() - 1); ate.setDate(h.getDate() - 1); }
+    else if (q === '7') de.setDate(h.getDate() - 6);
+    else if (q === 'sem') de.setDate(h.getDate() - (h.getDay() || 7) + 1);
+    $('alDe').value = isoDia(de); $('alAte').value = isoDia(ate);
+  }
+  alAtalho('0');
+  raiz.querySelectorAll('[data-ald]').forEach(function (b) { b.onclick = function () { alAtalho(b.dataset.ald); }; });
   raiz.querySelectorAll('[data-alh]').forEach(function (b) { b.onclick = function () { var p = b.dataset.alh.split('|'); $('alHi').value = p[0]; $('alHf').value = p[1]; }; });
   function alAviso(t, pct) { $('alProg').classList.add('on'); $('alIdleSt').textContent = t; if (pct != null) $('alBarra').style.width = Math.min(100, pct) + '%'; }
+  function pc(a, b) { return b > 0 ? (100 * a / b).toFixed(1).replace('.', ',') + '%' : '—'; }
+  function ddmmA(iso) { var p = iso.split('-'); return p[2] + '/' + p[1]; }
+  async function alResumoAtiv(no, de, ate) {
+    try { var d = await alGet(DS + 'get_staff_tracking_summary?staff_no=' + no + '&from_time=' + de + '&to_time=' + ate); return (d.list || []).sort(function (a, b) { return b.use_time - a.use_time; }); }
+    catch (e) { if (/Sessão/.test(e.message)) throw e; return []; }
+  }
+  var alUlt = null;
   $('alIdle').onclick = async function () {
-    var b = this, ps = alPess();
-    if (!ps.length) { alAviso('Coloque o seu pessoal na lista da direita.', 0); return; }
-    b.disabled = true; $('alIdleTab').innerHTML = '';
+    var b = this, quem = $('alQuem').value, ps = alPess(), meu = {};
+    ps.forEach(function (p) { meu[alLg(p[0])] = p; });
+    if (quem === 'lista' && !ps.length) { alAviso('Coloque o seu pessoal na lista da direita (ou escolha “Todo mundo que fez Returns”).', 0); return; }
+    b.disabled = true; $('alIdleRes').innerHTML = ''; $('alXlsx').style.display = 'none';
     try {
-      var j = alJanela(), res = {}, qc = {};
-      if (j.ate <= j.de) throw new Error('Esse horário ainda não começou.');
-      alAviso('Buscando avaliações de Returns…', 3);
-      try { qc = await alQC(j.de, j.ate); } catch (e) { if (/Sessão/.test(e.message)) throw e; }
-      await emParalelo(ps, 4, async function (p) {
-        try { res[p[0]] = await alTracking(p[0], j.de, j.ate); } catch (e) { if (/Sessão/.test(e.message)) throw e; res[p[0]] = { erro: e.message }; }
-      }, function (f, n) { alAviso('Calculando idle… ' + f + ' de ' + n, 5 + 93 * f / n); });
-      var T = { wh: 0, brk: 0, work: 0, idle: 0, ret: 0, qc: 0 }, linhas = ps.map(function (p) {
-        var r = res[p[0]] || {}, q = 0;
-        Object.keys(qc).forEach(function (em) { if (alLg(em) === alLg(p[0])) q += qc[em]; });
-        if (r.erro || r.vazio) return { o: 1e9, h: '<tr style="opacity:.55"><td><b>' + escH(alNome(p)) + '</b></td><td colspan="8">' + (r.erro ? '⚠️ ' + escH(r.erro) : 'Sem scan in nesse horário') + '</td><td class="n">' + (q || '—') + '</td></tr>' };
-        var base = Math.max(1, r.wh - r.brk), pct = 100 * r.idle / base, ruim = pct > 8;
-        T.wh += r.wh; T.brk += r.brk; T.work += r.work; T.idle += r.idle; T.ret += r.ret; T.qc += q;
-        var aberto = !r.sout || r.sout < r.sin;
-        return { o: -pct, h: '<tr><td><b>' + escH(alNome(p)) + '</b></td><td>' + hhmm(r.sin) + '</td><td>' + (aberto ? '<small>ainda no CD</small>' : '<b>' + hhmm(r.sout) + '</b>') + '</td><td class="n">' + dur(r.wh) + '</td><td class="n">' + dur(r.brk) + '</td><td class="n">' + dur(r.work) + '</td><td class="n">' + dur(r.ret) + '</td><td class="n">' + dur(r.idle) + '</td><td class="n" style="background:' + (ruim ? '#fde8e8;color:#b42318' : '#e7f6ec;color:#067647') + '">' + pct.toFixed(1).replace('.', ',') + '%</td><td class="n">' + (q || '—') + '</td></tr>' };
+      var js = alJanelas(); if (!js.length) throw new Error('Esse período ainda não começou.');
+      // 1) quem fez Returns em cada dia
+      var tarefas = [], semRet = {};
+      for (var i = 0; i < js.length; i++) {
+        alAviso('Buscando quem fez Returns… ' + ddmmA(js[i].dia) + ' (' + (i + 1) + ' de ' + js.length + ')', 2 + 18 * (i + 1) / js.length);
+        var por = await alQC(js[i].de, js[i].ate), feito = {};
+        Object.keys(por).forEach(function (em) {
+          var lg = alLg(em); if (quem === 'lista' && !meu[lg]) return;
+          feito[lg] = 1; tarefas.push({ j: js[i], em: em, lg: lg, nome: meu[lg] ? alNome(meu[lg]) : lg, qc: por[em] });
+        });
+        if (quem === 'lista') ps.forEach(function (p) { if (!feito[alLg(p[0])]) semRet[alLg(p[0])] = (semRet[alLg(p[0])] || 0) + 1; });
+      }
+      if (!tarefas.length) throw new Error('Ninguém ' + (quem === 'lista' ? 'da sua lista ' : '') + 'fez Returns nesse período/horário.');
+      // 2) tracking + alocação de cada pessoa em cada dia que fez Returns
+      await emParalelo(tarefas, 4, async function (t) {
+        try {
+          t.r = await alTracking(t.em, t.j.de, t.j.ate);
+          if (t.r && t.r.staff_no && t.r.sin) t.at = await alResumoAtiv(t.r.staff_no, t.r.sin, t.r.sout > t.r.sin ? t.r.sout : Math.floor(Date.now() / 1000));
+        } catch (e) { if (/Sessão/.test(e.message)) throw e; t.r = { erro: e.message }; }
+      }, function (f, n) { alAviso('Calculando idle e alocação… ' + f + ' de ' + n, 20 + 78 * f / n); });
+      // 3) somas
+      function z() { return { wh: 0, brk: 0, work: 0, idle: 0, ret: 0, qc: 0, n: 0, dias: {} }; }
+      var porDia = {}, porP = {}, T = z(), det = [];
+      tarefas.forEach(function (t) {
+        var r = t.r || {}, ok = !r.erro && !r.vazio;
+        det.push(t);
+        if (!ok) return;
+        [porDia[t.j.dia] || (porDia[t.j.dia] = z()), porP[t.lg] || (porP[t.lg] = Object.assign(z(), { nome: t.nome })), T].forEach(function (x) {
+          x.wh += r.wh; x.brk += r.brk; x.work += r.work; x.idle += r.idle; x.ret += r.ret; x.qc += t.qc; x.n++; x.dias[t.j.dia] = 1;
+        });
       });
-      linhas.sort(function (a, b) { return a.o - b.o; });
-      var pT = 100 * T.idle / Math.max(1, T.wh - T.brk);
-      $('alIdleTab').innerHTML = '<table class="tb"><tr><th>Pessoa</th><th>Scan in</th><th>Scan out</th><th>No CD</th><th>Break</th><th>Trabalho</th><th>Returns</th><th>Idle</th><th>% Idle</th><th>QC Returns</th></tr>' + linhas.map(function (l) { return l.h; }).join('') +
-        '<tr style="background:#f1f2f4"><td><b>Total</b></td><td></td><td></td><td class="n"><b>' + dur(T.wh) + '</b></td><td class="n"><b>' + dur(T.brk) + '</b></td><td class="n"><b>' + dur(T.work) + '</b></td><td class="n"><b>' + dur(T.ret) + '</b></td><td class="n"><b>' + dur(T.idle) + '</b></td><td class="n"><b>' + pT.toFixed(1).replace('.', ',') + '%</b></td><td class="n"><b>' + (T.qc || '—') + '</b></td></tr></table>';
-      alAviso('✅ ' + j.txt + ' · idle do time: ' + pT.toFixed(1).replace('.', ',') + '% (aproveitamento ' + (100 - pT).toFixed(1).replace('.', ',') + '%)', 100);
+      var cor = function (a, b) { var v = b > 0 ? 100 * a / b : 0; return b > 0 ? (v > 8 ? 'background:#fde8e8;color:#b42318' : 'background:#e7f6ec;color:#067647') : ''; };
+      var cel = function (x) { return '<td class="n">' + dur(x.wh) + '</td><td class="n">' + dur(x.brk) + '</td><td class="n">' + dur(x.work) + '</td><td class="n">' + dur(x.ret) + '</td><td class="n">' + dur(x.idle) + '</td><td class="n" style="' + cor(x.idle, x.wh - x.brk) + '">' + pc(x.idle, x.wh - x.brk) + '</td><td class="n">' + fmt(x.qc) + '</td>'; };
+      var th = '<th>No CD</th><th>Break</th><th>Trabalho</th><th>Returns</th><th>Idle</th><th>% Idle</th><th>QC Returns</th>';
+      var tot = function (nome, x, extra) { return '<tr style="background:#f1f2f4;font-weight:700"><td><b>' + nome + '</b></td>' + (extra || '') + cel(x).replace(/<td class="n">/g, '<td class="n"><b>') + '</tr>'; };
+      var dias = Object.keys(porDia).sort();
+      var h1 = '<h4>Por dia</h4><div class="tbw"><table class="tb"><tr><th>Dia</th><th>Pessoas</th>' + th + '</tr>' + dias.map(function (d) { var x = porDia[d]; return '<tr><td><b>' + ddmmA(d) + '</b></td><td class="n">' + x.n + '</td>' + cel(x) + '</tr>'; }).join('') + tot('Total', T, '<td class="n"><b>' + Object.keys(porP).length + '</b></td>') + '</table></div>';
+      var pk = Object.keys(porP).sort(function (a, b) { var A = porP[a], B = porP[b]; return B.idle / Math.max(1, B.wh - B.brk) - A.idle / Math.max(1, A.wh - A.brk); });
+      var h2 = '<h4>Por pessoa (período)</h4><div class="tbw"><table class="tb"><tr><th>Pessoa</th><th>Dias c/ Returns</th>' + th + '</tr>' + pk.map(function (k) { var x = porP[k]; return '<tr><td><b>' + escH(x.nome) + '</b></td><td class="n">' + Object.keys(x.dias).length + '</td>' + cel(x) + '</tr>'; }).join('') + tot('Total', T, '<td></td>') + '</table></div>';
+      det.sort(function (a, b) { return a.j.dia < b.j.dia ? -1 : a.j.dia > b.j.dia ? 1 : a.nome.localeCompare(b.nome); });
+      var atxt = function (t) { return (t.at || []).filter(function (a) { return a.use_time >= 60; }).slice(0, 4).map(function (a) { return a.act_name + ' ' + dur(a.use_time); }).join(' · ') || '—'; };
+      var h3 = '<h4>Detalhe por dia (alocação)</h4><div class="tbw" style="max-height:420px"><table class="tb"><tr><th>Dia</th><th>Pessoa</th><th>Scan in</th><th>Scan out</th><th>Alocação (atividades)</th>' + th + '</tr>' + det.map(function (t) {
+        var r = t.r || {};
+        if (r.erro || r.vazio) return '<tr style="opacity:.55"><td>' + ddmmA(t.j.dia) + '</td><td><b>' + escH(t.nome) + '</b></td><td colspan="10">' + (r.erro ? '⚠️ ' + escH(r.erro) : 'Sem scan in no Staff Tracking') + ' · ' + t.qc + ' QC</td></tr>';
+        var aberto = !r.sout || r.sout < r.sin;
+        return '<tr><td>' + ddmmA(t.j.dia) + '</td><td><b>' + escH(t.nome) + '</b></td><td>' + hhmm(r.sin) + '</td><td>' + (aberto ? '<small>ainda no CD</small>' : '<b>' + hhmm(r.sout) + '</b>') + '</td><td><small>' + escH(atxt(t)) + '</small></td>' + cel(Object.assign({ qc: t.qc }, r)) + '</tr>';
+      }).join('') + '</table></div>';
+      var fora = Object.keys(semRet).filter(function (k) { return !porP[k]; });
+      var h4 = quem === 'lista' && fora.length ? '<div class="dica">Fora da conta (não fizeram Returns no período/horário): ' + fora.map(function (k) { return escH(alNome(meu[k])); }).join(', ') + '</div>' : '';
+      $('alIdleRes').innerHTML = h1 + h2 + h3 + h4;
+      var pT = T.wh - T.brk > 0 ? 100 * T.idle / (T.wh - T.brk) : 0;
+      alAviso('✅ ' + ddmmA(js[0].dia) + (js.length > 1 ? ' a ' + ddmmA(js[js.length - 1].dia) : '') + ' · ' + Object.keys(porP).length + ' pessoas que fizeram Returns · idle ' + pT.toFixed(1).replace('.', ',') + '% (aproveitamento ' + (100 - pT).toFixed(1).replace('.', ',') + '%)', 100);
+      alUlt = { porDia: porDia, porP: porP, pk: pk, dias: dias, det: det, T: T, atxt: atxt, nome: 'Idle Returns PE ' + ddmmA(js[0].dia).replace('/', '-') + (js.length > 1 ? ' a ' + ddmmA(js[js.length - 1].dia).replace('/', '-') : '') + '.xlsx' };
+      $('alXlsx').style.display = '';
     } catch (e) { alAviso('❌ ' + e.message, 0); }
     b.disabled = false;
+  };
+  $('alXlsx').onclick = async function () {
+    var u = alUlt; if (!u) return;
+    var h = function (x) { return Math.round(x / 36) / 100; }, p = function (a, b) { return b > 0 ? (a / b).toFixed(4) : ''; };
+    var cab = ['No CD (h)', 'Break (h)', 'Trabalho (h)', 'Returns (h)', 'Idle (h)', '% Idle', 'QC Returns'];
+    var num = function (x) { return [h(x.wh), h(x.brk), h(x.work), h(x.ret), h(x.idle), p(x.idle, x.wh - x.brk), x.qc]; };
+    var est = { estiloCel: function (i, j, n) { return j === n ? 13 : 0; } };
+    var blob = await gerarXLSX([
+      { nome: 'Por dia', cab: ['Dia', 'Pessoas'].concat(cab), linhas: u.dias.map(function (d) { return [ddmmA(d), u.porDia[d].n].concat(num(u.porDia[d])); }).concat([['Total', Object.keys(u.porP).length].concat(num(u.T))]), op: { estiloCel: function (i, j) { return j === 7 ? 13 : 0; } } },
+      { nome: 'Por pessoa', cab: ['Pessoa', 'Dias c/ Returns'].concat(cab), linhas: u.pk.map(function (k) { var x = u.porP[k]; return [x.nome, Object.keys(x.dias).length].concat(num(x)); }), op: { estiloCel: function (i, j) { return j === 7 ? 13 : 0; } } },
+      { nome: 'Detalhe', cab: ['Dia', 'Pessoa', 'Scan in', 'Scan out', 'Alocação'].concat(cab), linhas: u.det.filter(function (t) { return t.r && !t.r.erro && !t.r.vazio; }).map(function (t) { var r = t.r; return [ddmmA(t.j.dia), t.nome, hhmm(r.sin), r.sout >= r.sin ? hhmm(r.sout) : 'ainda no CD', u.atxt(t)].concat(num(Object.assign({ qc: t.qc }, r))); }), op: { estiloCel: function (i, j) { return j === 10 ? 13 : 0; } } }
+    ]);
+    baixarBlob(blob, u.nome);
   };
   alPessTela();
   if (cfg.alTRon) setTimeout(function () { alLigar(true); }, 3000);
