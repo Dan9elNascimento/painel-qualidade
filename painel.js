@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '1.24.0';
+  var VERSAO = '1.25.0';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   var ID = 'painel-qualidade-raiz';
   var ZONAS_PADRAO = ['AV', 'D', 'DEM', 'EXZO', 'MI', 'MO', 'OS', 'RO', 'TS', 'RTS'];
@@ -824,6 +824,9 @@
           '<div class="prl"><button class="imp" id="alIdle">⏱️ Ver idle calculado</button><button class="btn" id="alXlsx" style="display:none">⬇️ Baixar .xlsx</button></div>' +
           '<div class="prog" id="alProg" style="margin-top:12px"><div class="barra" style="background:#f1f2f4"><i id="alBarra" style="background:#EE4D2D"></i></div><div class="st" id="alIdleSt" style="color:#374151"></div></div>' +
           '<div id="alIdleRes"></div>' +
+          '<h4><span class="n">3</span>Relatório para apresentar</h4>' +
+          '<div class="prl"><button class="imp" id="alRel" style="background:#1f2328">📊 Relatório de alocação (todo o meu pessoal)</button></div>' +
+          '<div class="dica" style="margin-top:6px">Usa o mesmo período e horário do item 2, com <b>todo</b> o pessoal da lista (não só Returns). Baixa uma planilha pronta pra apresentar: <b>Dashboard</b> com indicadores e 4 gráficos, Por pessoa, Por dia, Atividades (em que cada um passou o tempo) e Detalhe com scan in / scan out.</div>' +
           '<div class="dica">Idle calculado = tempo em IDLE ÷ (tempo no CD − break), contando <b>só as pessoas nos dias em que fizeram avaliação de Returns (QC)</b> dentro do horário. Meta: idle até 8% (aproveitamento ≥ 92%). Scan in / scan out e alocação vêm do Staff Tracking do WMS.</div>' +
         '</div>' +
         '<div class="card"><h4>👥 Meu pessoal</h4>' +
@@ -1877,6 +1880,284 @@
       { nome: 'Detalhe', cab: ['Dia', 'Pessoa', 'Scan in', 'Scan out', 'Alocação'].concat(cab), linhas: u.det.filter(function (t) { return t.r && !t.r.erro && !t.r.vazio; }).map(function (t) { var r = t.r; return [ddmmA(t.j.dia), t.nome, hhmm(r.sin), r.sout >= r.sin ? hhmm(r.sout) : 'ainda no CD', u.atxt(t)].concat(num(Object.assign({ qc: t.qc }, r))); }), op: { estiloCel: function (i, j) { return j === 10 ? 13 : 0; } } }
     ]);
     baixarBlob(blob, u.nome);
+  };
+  // ---------- 📊 Relatório de alocação (todo o pessoal) → planilha com dashboard e gráficos ----------
+  // xlsx "rico": estilos, células mescladas, larguras, gráficos nativos do Excel
+  var XS = { n: 0, tit: 1, sub: 2, cab: 3, txt: 4, h: 5, pct: 6, pBom: 7, pRuim: 8, tTxt: 9, tH: 10, tPct: 11, kLab: 12, kVal: 13, kValE: 14, int: 15, tInt: 16, ctr: 17, sec: 18, kSub: 19 };
+  var XS_ESTILOS = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<numFmts count="2"><numFmt numFmtId="164" formatCode="0.0&quot; h&quot;"/><numFmt numFmtId="165" formatCode="0.0%"/></numFmts>' +
+    '<fonts count="10"><font><sz val="10"/><color rgb="FF1F2328"/><name val="Calibri"/></font>' +
+    '<font><b/><sz val="20"/><color rgb="FF1F2328"/><name val="Calibri"/></font>' +
+    '<font><sz val="10"/><color rgb="FF6B7280"/><name val="Calibri"/></font>' +
+    '<font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>' +
+    '<font><b/><sz val="10"/><color rgb="FF067647"/><name val="Calibri"/></font>' +
+    '<font><b/><sz val="10"/><color rgb="FFB42318"/><name val="Calibri"/></font>' +
+    '<font><b/><sz val="10"/><color rgb="FF1F2328"/><name val="Calibri"/></font>' +
+    '<font><b/><sz val="22"/><color rgb="FFEE4D2D"/><name val="Calibri"/></font>' +
+    '<font><b/><sz val="22"/><color rgb="FF1F2328"/><name val="Calibri"/></font>' +
+    '<font><b/><sz val="13"/><color rgb="FFEE4D2D"/><name val="Calibri"/></font></fonts>' +
+    '<fills count="7"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' +
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFEE4D2D"/></patternFill></fill>' +
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFE7F6EC"/></patternFill></fill>' +
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFFDE8E8"/></patternFill></fill>' +
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFF1F2F4"/></patternFill></fill>' +
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFFFF4F1"/></patternFill></fill></fills>' +
+    '<borders count="3"><border/><border><left/><right/><top/><bottom style="thin"><color rgb="FFE5E7EB"/></bottom></border>' +
+    '<border><left style="thin"><color rgb="FFF6C8BC"/></left><right style="thin"><color rgb="FFF6C8BC"/></right><top style="thin"><color rgb="FFF6C8BC"/></top><bottom style="thin"><color rgb="FFF6C8BC"/></bottom></border></borders>' +
+    '<cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="20">' +
+    '<xf xfId="0"/>' +
+    '<xf xfId="0" fontId="1" applyFont="1"/>' +
+    '<xf xfId="0" fontId="2" applyFont="1"/>' +
+    '<xf xfId="0" fontId="3" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
+    '<xf xfId="0" borderId="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>' +
+    '<xf xfId="0" numFmtId="164" borderId="1" applyNumberFormat="1" applyBorder="1"/>' +
+    '<xf xfId="0" numFmtId="165" borderId="1" applyNumberFormat="1" applyBorder="1"/>' +
+    '<xf xfId="0" numFmtId="165" fontId="4" fillId="3" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>' +
+    '<xf xfId="0" numFmtId="165" fontId="5" fillId="4" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>' +
+    '<xf xfId="0" fontId="6" fillId="5" borderId="1" applyFont="1" applyFill="1" applyBorder="1"/>' +
+    '<xf xfId="0" numFmtId="164" fontId="6" fillId="5" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>' +
+    '<xf xfId="0" numFmtId="165" fontId="6" fillId="5" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>' +
+    '<xf xfId="0" fontId="2" fillId="6" borderId="2" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
+    '<xf xfId="0" fontId="7" fillId="6" borderId="2" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
+    '<xf xfId="0" fontId="8" fillId="6" borderId="2" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
+    '<xf xfId="0" numFmtId="1" borderId="1" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>' +
+    '<xf xfId="0" numFmtId="1" fontId="6" fillId="5" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>' +
+    '<xf xfId="0" borderId="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>' +
+    '<xf xfId="0" fontId="9" applyFont="1"/>' +
+    '<xf xfId="0" fontId="2" fillId="6" borderId="2" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top" wrapText="1"/></xf>' +
+    '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  function cL(n) { var s = ''; n++; while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+  function xAba(a) {
+    var linhas = a.linhas.map(function (lin, r) {
+      if (!lin) return '';
+      var cs = lin.map(function (c, k) {
+        if (c == null) return '';
+        if (typeof c !== 'object') c = { v: c };
+        var ref = cL(k) + (r + 1), s = c.s ? ' s="' + c.s + '"' : '';
+        if (c.v === '' || c.v == null) return c.s ? '<c r="' + ref + '"' + s + '/>' : '';
+        if (typeof c.v === 'number' && isFinite(c.v)) return '<c r="' + ref + '"' + s + '><v>' + c.v + '</v></c>';
+        return '<c r="' + ref + '"' + s + ' t="inlineStr"><is><t xml:space="preserve">' + escX(c.v) + '</t></is></c>';
+      }).join('');
+      return '<row r="' + (r + 1) + '"' + (a.alt && a.alt[r] ? ' ht="' + a.alt[r] + '" customHeight="1"' : '') + '>' + cs + '</row>';
+    }).join('');
+    var cols = a.larg ? '<cols>' + a.larg.map(function (w, i) { return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>'; }).join('') + '</cols>' : '';
+    var pane = a.congelar ? '<pane ySplit="' + a.congelar + '" topLeftCell="A' + (a.congelar + 1) + '" activePane="bottomLeft" state="frozen"/>' : '';
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+      '<sheetPr><tabColor rgb="FF' + (a.cor || 'EE4D2D') + '"/><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"' + (a.zoom ? ' zoomScale="' + a.zoom + '"' : '') + '>' + pane + '</sheetView></sheetViews>' +
+      '<sheetFormatPr defaultRowHeight="16"/>' + cols + '<sheetData>' + linhas + '</sheetData>' +
+      (a.merges && a.merges.length ? '<mergeCells count="' + a.merges.length + '">' + a.merges.map(function (m) { return '<mergeCell ref="' + m + '"/>'; }).join('') + '</mergeCells>' : '') +
+      '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="' + (a.umaPagina ? 1 : 0) + '"/>' +
+      (a.graficos && a.graficos.length ? '<drawing r:id="rId1"/>' : '') + '</worksheet>';
+  }
+  // ---- gráficos (DrawingML) ----
+  var CH_NS = 'xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  function chTit(t) { return '<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1200" b="1"/></a:pPr><a:r><a:rPr lang="pt-BR" sz="1200" b="1"><a:solidFill><a:srgbClr val="1F2328"/></a:solidFill></a:rPr><a:t>' + escX(t) + '</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title><c:autoTitleDeleted val="0"/>'; }
+  function chTxt(sz) { return '<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="' + (sz || 900) + '"><a:solidFill><a:srgbClr val="4B5563"/></a:solidFill></a:defRPr></a:pPr><a:endParaRPr lang="pt-BR"/></a:p></c:txPr>'; }
+  function chLbl(fmt, pos) { return '<c:dLbls><c:numFmt formatCode="' + escX(fmt) + '" sourceLinked="0"/><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>' + chTxt(850) + (pos ? '<c:dLblPos val="' + pos + '"/>' : '') + '<c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls>'; }
+  function chSer(i, s, cat) {
+    return '<c:ser><c:idx val="' + i + '"/><c:order val="' + i + '"/><c:tx><c:v>' + escX(s.nome) + '</c:v></c:tx>' +
+      '<c:spPr><a:solidFill><a:srgbClr val="' + s.cor + '"/></a:solidFill></c:spPr><c:invertIfNegative val="0"/>' + (s.lbl ? chLbl(s.lbl, s.pos) : '') +
+      '<c:cat><c:strRef><c:f>' + cat + '</c:f></c:strRef></c:cat><c:val><c:numRef><c:f>' + s.ref + '</c:f></c:numRef></c:val></c:ser>';
+  }
+  function chEixos(horiz, fmt, max) {
+    return '<c:catAx><c:axId val="501"/><c:scaling><c:orientation val="' + (horiz ? 'maxMin' : 'minMax') + '"/></c:scaling><c:delete val="0"/><c:axPos val="' + (horiz ? 'l' : 'b') + '"/><c:numFmt formatCode="General" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:spPr><a:ln><a:solidFill><a:srgbClr val="D1D5DB"/></a:solidFill></a:ln></c:spPr>' + chTxt(850) + '<c:crossAx val="502"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx>' +
+      '<c:valAx><c:axId val="502"/><c:scaling><c:orientation val="minMax"/>' + (max != null ? '<c:max val="' + max + '"/>' : '') + '<c:min val="0"/></c:scaling><c:delete val="0"/><c:axPos val="' + (horiz ? 't' : 'l') + '"/><c:majorGridlines><c:spPr><a:ln><a:solidFill><a:srgbClr val="EEF0F3"/></a:solidFill></a:ln></c:spPr></c:majorGridlines><c:numFmt formatCode="' + escX(fmt) + '" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:spPr><a:ln><a:noFill/></a:ln></c:spPr>' + chTxt(850) + '<c:crossAx val="501"/><c:crosses val="' + (horiz ? 'max' : 'autoZero') + '"/><c:crossBetween val="between"/></c:valAx>';
+  }
+  function chEnvelope(tit, plot, legenda) {
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><c:chartSpace ' + CH_NS + '><c:roundedCorners val="0"/><c:chart>' + chTit(tit) + '<c:plotArea><c:layout/>' + plot + '</c:plotArea>' +
+      (legenda ? '<c:legend><c:legendPos val="b"/><c:overlay val="0"/>' + chTxt(850) + '</c:legend>' : '') + '<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart>' +
+      '<c:spPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:ln><a:solidFill><a:srgbClr val="E5E7EB"/></a:solidFill></a:ln></c:spPr>' + chTxt(900) + '</c:chartSpace>';
+  }
+  // barras (col/bar, clustered/stacked) + linha opcional (meta) no mesmo eixo
+  function chBarras(o) {
+    var plot = '<c:barChart><c:barDir val="' + (o.horiz ? 'bar' : 'col') + '"/><c:grouping val="' + (o.empilhado ? 'stacked' : 'clustered') + '"/><c:varyColors val="0"/>' +
+      o.series.map(function (s, i) { return chSer(i, s, o.cat); }).join('') + '<c:gapWidth val="' + (o.gap || 55) + '"/>' + (o.empilhado ? '<c:overlap val="100"/>' : '') + '<c:axId val="501"/><c:axId val="502"/></c:barChart>';
+    if (o.linha) plot += '<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/><c:ser><c:idx val="' + o.series.length + '"/><c:order val="' + o.series.length + '"/><c:tx><c:v>' + escX(o.linha.nome) + '</c:v></c:tx>' +
+      '<c:spPr><a:ln w="22225"><a:solidFill><a:srgbClr val="' + o.linha.cor + '"/></a:solidFill><a:prstDash val="dash"/></a:ln></c:spPr><c:marker><c:symbol val="none"/></c:marker>' +
+      '<c:cat><c:strRef><c:f>' + o.cat + '</c:f></c:strRef></c:cat><c:val><c:numRef><c:f>' + o.linha.ref + '</c:f></c:numRef></c:val><c:smooth val="0"/></c:ser><c:marker val="1"/><c:axId val="501"/><c:axId val="502"/></c:lineChart>';
+    return chEnvelope(o.titulo, plot + chEixos(o.horiz, o.fmt || 'General', o.max), o.legenda);
+  }
+  function chRosca(o) {
+    var plot = '<c:doughnutChart><c:varyColors val="1"/><c:ser><c:idx val="0"/><c:order val="0"/><c:tx><c:v>' + escX(o.titulo) + '</c:v></c:tx>' +
+      o.cores.map(function (c, i) { return '<c:dPt><c:idx val="' + i + '"/><c:bubble3D val="0"/><c:spPr><a:solidFill><a:srgbClr val="' + c + '"/></a:solidFill><a:ln><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:ln></c:spPr></c:dPt>'; }).join('') +
+      '<c:dLbls><c:numFmt formatCode="0%" sourceLinked="0"/><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>' + chTxt(900) + '<c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="1"/><c:showBubbleSize val="0"/><c:showLeaderLines val="1"/></c:dLbls>' +
+      '<c:cat><c:strRef><c:f>' + o.cat + '</c:f></c:strRef></c:cat><c:val><c:numRef><c:f>' + o.ref + '</c:f></c:numRef></c:val></c:ser><c:firstSliceAng val="0"/><c:holeSize val="55"/></c:doughnutChart>';
+    return chEnvelope(o.titulo, plot, true).replace('<c:legendPos val="b"/>', '<c:legendPos val="r"/>');
+  }
+  async function xlsxRico(abas) {
+    var R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/', REL = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">';
+    var tipos = '', nCh = 0, nDr = 0, ent = [];
+    abas.forEach(function (a, i) { tipos += '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; });
+    for (var i = 0; i < abas.length; i++) {
+      var a = abas[i];
+      ent.push(await prepararEntrada('xl/worksheets/sheet' + (i + 1) + '.xml', new Blob([xAba(a)])));
+      if (!a.graficos || !a.graficos.length) continue;
+      nDr++;
+      tipos += '<Override PartName="/xl/drawings/drawing' + nDr + '.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>';
+      ent.push(await prepararEntrada('xl/worksheets/_rels/sheet' + (i + 1) + '.xml.rels', new Blob([REL + '<Relationship Id="rId1" Type="' + R + 'drawing" Target="../drawings/drawing' + nDr + '.xml"/></Relationships>'])));
+      var anc = '', rels = '';
+      for (var g = 0; g < a.graficos.length; g++) {
+        var gr = a.graficos[g]; nCh++;
+        tipos += '<Override PartName="/xl/charts/chart' + nCh + '.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>';
+        ent.push(await prepararEntrada('xl/charts/chart' + nCh + '.xml', new Blob([gr.xml])));
+        rels += '<Relationship Id="rId' + (g + 1) + '" Type="' + R + 'chart" Target="../charts/chart' + nCh + '.xml"/>';
+        anc += '<xdr:twoCellAnchor editAs="oneCell"><xdr:from><xdr:col>' + gr.de[0] + '</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>' + gr.de[1] + '</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>' + gr.ate[0] + '</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>' + gr.ate[1] + '</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>' +
+          '<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="' + (g + 2) + '" name="Gráfico ' + (g + 1) + '"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rId' + (g + 1) + '"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>';
+      }
+      ent.push(await prepararEntrada('xl/drawings/drawing' + nDr + '.xml', new Blob(['<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' + anc + '</xdr:wsDr>'])));
+      ent.push(await prepararEntrada('xl/drawings/_rels/drawing' + nDr + '.xml.rels', new Blob([REL + rels + '</Relationships>'])));
+    }
+    var fixos = [
+      ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' + tipos + '</Types>'],
+      ['_rels/.rels', REL + '<Relationship Id="rId1" Type="' + R + 'officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+      ['xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView activeTab="0"/></bookViews><sheets>' + abas.map(function (a, i) { return '<sheet name="' + escX(a.nome).slice(0, 31) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'; }).join('') + '</sheets></workbook>'],
+      ['xl/_rels/workbook.xml.rels', REL + abas.map(function (_, i) { return '<Relationship Id="rId' + (i + 1) + '" Type="' + R + 'worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>'; }).join('') + '<Relationship Id="rId' + (abas.length + 1) + '" Type="' + R + 'styles" Target="styles.xml"/></Relationships>'],
+      ['xl/styles.xml', XS_ESTILOS]
+    ];
+    var todas = [];
+    for (var f = 0; f < fixos.length; f++) todas.push(await prepararEntrada(fixos[f][0], new Blob([fixos[f][1]])));
+    return montarZip(todas.concat(ent), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  }
+
+  // ---- coleta: todo o pessoal da lista, cada dia do período ----
+  var CATS = [['inb', 'Inbound', '2563EB'], ['outb', 'Outbound', 'EE4D2D'], ['inv', 'Inventory', '8B5CF6'], ['ret', 'Returns', 'F59E0B'], ['oth', 'Outros / Admin', '64748B'], ['idle', 'Idle', 'DC2626'], ['brk', 'Break', 'CBD5E1']];
+  async function alColetarTudo(aviso) {
+    var ps = alPess(); if (!ps.length) throw new Error('Coloque o seu pessoal na lista da direita.');
+    var js = alJanelas(); if (!js.length) throw new Error('Esse período ainda não começou.');
+    var qc = {};
+    for (var i = 0; i < js.length; i++) {
+      aviso('Contando avaliações de Returns… ' + ddmmA(js[i].dia), 2 + 8 * (i + 1) / js.length);
+      try { var por = await alQC(js[i].de, js[i].ate); Object.keys(por).forEach(function (em) { qc[js[i].dia + '|' + alLg(em)] = (qc[js[i].dia + '|' + alLg(em)] || 0) + por[em]; }); }
+      catch (e) { if (/Sessão/.test(e.message)) throw e; }
+    }
+    var tar = [];
+    js.forEach(function (j) { ps.forEach(function (p) { tar.push({ j: j, p: p, lg: alLg(p[0]), nome: alNome(p), qc: qc[j.dia + '|' + alLg(p[0])] || 0 }); }); });
+    await emParalelo(tar, 4, async function (t) {
+      try {
+        t.r = await alTracking(t.p[0], t.j.de, t.j.ate);
+        if (t.r && t.r.staff_no && t.r.sin) t.at = await alResumoAtiv(t.r.staff_no, t.r.sin, t.r.sout > t.r.sin ? t.r.sout : Math.floor(Date.now() / 1000));
+      } catch (e) { if (/Sessão/.test(e.message)) throw e; t.r = { erro: e.message }; }
+    }, function (f, n) { aviso('Lendo o Staff Tracking… ' + f + ' de ' + n + ' (pessoa × dia)', 10 + 85 * f / n); });
+    return { js: js, ps: ps, tar: tar };
+  }
+  function alMontarRelatorio(D) {
+    var h = function (s) { return Math.round((s || 0) / 36) / 100; };
+    var ok = function (t) { return t.r && !t.r.erro && !t.r.vazio && t.r.sin; };
+    function z() { var o = { wh: 0, brk: 0, work: 0, idle: 0, qc: 0, dias: 0, sins: [] }; CATS.forEach(function (c) { o[c[0]] = 0; }); return o; }
+    function soma(o, t) { var r = t.r; o.wh += r.wh; o.work += r.work; o.qc += t.qc; o.dias++; CATS.forEach(function (c) { o[c[0]] += r[c[0]] || 0; }); if (r.sin) o.sins.push(r.sin); }
+    var porP = {}, porD = {}, T = z(), ativ = {}, ativTot = {}, semScan = {};
+    D.ps.forEach(function (p) { porP[alLg(p[0])] = Object.assign(z(), { nome: alNome(p), email: p[0] }); });
+    D.js.forEach(function (j) { porD[j.dia] = z(); });
+    D.tar.forEach(function (t) {
+      if (!ok(t)) { semScan[t.lg] = (semScan[t.lg] || 0) + 1; return; }
+      soma(porP[t.lg], t); soma(porD[t.j.dia], t); soma(T, t);
+      (t.at || []).forEach(function (a) { if (/^(idle|breakmeal|scanin|scanout)$/i.test(a.act_name)) return; var k = a.act_name; ativ[t.lg] = ativ[t.lg] || {}; ativ[t.lg][k] = (ativ[t.lg][k] || 0) + a.use_time; ativTot[k] = (ativTot[k] || 0) + a.use_time; });
+    });
+    var pIdle = function (x) { var b = x.wh - x.brk; return b > 0 ? x.idle / b : 0; };
+    var mediaHora = function (arr) { if (!arr.length) return '—'; var m = arr.map(function (u) { var d = new Date(u * 1000); return d.getHours() * 60 + d.getMinutes(); }); m.sort(function (a, b) { return a - b; }); var md = m[Math.floor(m.length / 2)]; return String(Math.floor(md / 60)).padStart(2, '0') + ':' + String(md % 60).padStart(2, '0'); };
+    var META = 0.08, presentes = Object.keys(porP).filter(function (k) { return porP[k].dias; });
+    var pk = presentes.sort(function (a, b) { return pIdle(porP[b]) - pIdle(porP[a]); });
+    var periodo = ddmmA(D.js[0].dia) + (D.js.length > 1 ? ' a ' + ddmmA(D.js[D.js.length - 1].dia) : '') + ' · ' + ($('alHi').value || '00:00') + ' às ' + ($('alHf').value || '23:59');
+    var gerado = 'Gerado em ' + new Date().toLocaleString('pt-BR').slice(0, 17) + ' pelo Painel Qualidade (WMS · Staff Tracking)';
+    var pc = function (x) { var v = pIdle(x); return { v: Math.round(v * 10000) / 10000, s: v > META ? XS.pRuim : XS.pBom }; };
+    var cellH = function (v, tot) { return { v: h(v), s: tot ? XS.tH : XS.h }; };
+
+    // ===== Por pessoa =====
+    var cabP = ['Pessoa', 'E-mail', 'Dias presentes', 'Dias sem scan in', 'Scan in (mediana)', 'Horas no CD', 'Break', 'Trabalho'].concat(CATS.slice(0, 5).map(function (c) { return c[1]; })).concat(['Idle', '% Idle', 'Aproveitamento', 'QC Returns', 'Meta idle ≤ 8%']);
+    var LP = [[{ v: 'Alocação por pessoa', s: XS.tit }], [{ v: periodo + ' · ' + gerado, s: XS.sub }], null, cabP.map(function (c) { return { v: c, s: XS.cab }; })];
+    pk.forEach(function (k) {
+      var x = porP[k], v = pIdle(x);
+      LP.push([{ v: x.nome, s: XS.txt }, { v: x.email, s: XS.txt }, { v: x.dias, s: XS.int }, { v: semScan[k] || 0, s: XS.int }, { v: mediaHora(x.sins), s: XS.ctr }, cellH(x.wh), cellH(x.brk), cellH(x.work)]
+        .concat(CATS.slice(0, 5).map(function (c) { return cellH(x[c[0]]); })).concat([cellH(x.idle), pc(x), { v: Math.round((1 - v) * 10000) / 10000, s: XS.pct }, { v: x.qc, s: XS.int }, { v: v > META ? '❌ Acima' : '✅ Dentro', s: XS.ctr }]));
+    });
+    var nP = pk.length, fimP = 4 + nP;
+    var vT = pIdle(T);
+    LP.push([{ v: 'Total do time', s: XS.tTxt }, { v: presentes.length + ' pessoas', s: XS.tTxt }, { v: T.dias, s: XS.tInt }, { v: Object.keys(semScan).reduce(function (a, k) { return a + semScan[k]; }, 0), s: XS.tInt }, { v: mediaHora(T.sins), s: XS.tTxt }, cellH(T.wh, 1), cellH(T.brk, 1), cellH(T.work, 1)]
+      .concat(CATS.slice(0, 5).map(function (c) { return cellH(T[c[0]], 1); })).concat([cellH(T.idle, 1), { v: Math.round(vT * 10000) / 10000, s: XS.tPct }, { v: Math.round((1 - vT) * 10000) / 10000, s: XS.tPct }, { v: T.qc, s: XS.tInt }, { v: vT > META ? '❌ Acima' : '✅ Dentro', s: XS.tTxt }]));
+    var ausentes = Object.keys(porP).filter(function (k) { return !porP[k].dias; });
+    if (ausentes.length) { LP.push(null); LP.push([{ v: 'Sem scan in no período: ' + ausentes.map(function (k) { return porP[k].nome; }).join(', '), s: XS.sub }]); }
+
+    // ===== Por dia =====
+    var dias = D.js.map(function (j) { return j.dia; });
+    var cabD = ['Dia', 'Pessoas presentes', 'Horas no CD', 'Break', 'Trabalho', 'Returns', 'Idle', '% Idle', 'Meta (8%)', 'QC Returns'];
+    var LD = [[{ v: 'Alocação por dia', s: XS.tit }], [{ v: periodo, s: XS.sub }], null, cabD.map(function (c) { return { v: c, s: XS.cab }; })];
+    dias.forEach(function (d) { var x = porD[d]; LD.push([{ v: ddmmA(d), s: XS.ctr }, { v: x.dias, s: XS.int }, cellH(x.wh), cellH(x.brk), cellH(x.work), cellH(x.ret), cellH(x.idle), x.dias ? pc(x) : { v: '', s: XS.pct }, { v: META, s: XS.pct }, { v: x.qc, s: XS.int }]); });
+    var fimD = 4 + dias.length;
+    LD.push([{ v: 'Total', s: XS.tTxt }, { v: T.dias, s: XS.tInt }, cellH(T.wh, 1), cellH(T.brk, 1), cellH(T.work, 1), cellH(T.ret, 1), cellH(T.idle, 1), { v: Math.round(vT * 10000) / 10000, s: XS.tPct }, { v: META, s: XS.tPct }, { v: T.qc, s: XS.tInt }]);
+
+    // ===== Atividades (pessoa × atividade) =====
+    var aks = Object.keys(ativTot).sort(function (a, b) { return ativTot[b] - ativTot[a]; }), top = aks.slice(0, 14), resto = aks.slice(14);
+    var cabA = ['Pessoa'].concat(top).concat(resto.length ? ['Outras'] : []).concat(['Total', 'Atividade principal']);
+    var LA = [[{ v: 'Em que cada um passou o tempo (horas por atividade)', s: XS.tit }], [{ v: periodo + ' · sem Idle, Break e Scan', s: XS.sub }], null, cabA.map(function (c) { return { v: c, s: XS.cab }; })];
+    pk.forEach(function (k) {
+      var a = ativ[k] || {}, tot = 0, princ = '', pv = 0;
+      Object.keys(a).forEach(function (n) { tot += a[n]; if (a[n] > pv) { pv = a[n]; princ = n; } });
+      var outras = resto.reduce(function (s, n) { return s + (a[n] || 0); }, 0);
+      LA.push([{ v: porP[k].nome, s: XS.txt }].concat(top.map(function (n) { return a[n] ? cellH(a[n]) : { v: '', s: XS.h }; })).concat(resto.length ? [outras ? cellH(outras) : { v: '', s: XS.h }] : []).concat([cellH(tot, 1), { v: princ ? princ + ' (' + Math.round(100 * pv / Math.max(1, tot)) + '%)' : '—', s: XS.txt }]));
+    });
+    var totAll = aks.reduce(function (s, n) { return s + ativTot[n]; }, 0);
+    LA.push([{ v: 'Total', s: XS.tTxt }].concat(top.map(function (n) { return cellH(ativTot[n], 1); })).concat(resto.length ? [cellH(resto.reduce(function (s, n) { return s + ativTot[n]; }, 0), 1)] : []).concat([cellH(totAll, 1), { v: '', s: XS.tTxt }]));
+
+    // ===== Detalhe =====
+    var cabX = ['Dia', 'Pessoa', 'Scan in', 'Scan out', 'Atividade principal', 'Atividades (top 4)', 'Horas no CD', 'Break', 'Trabalho', 'Returns', 'Idle', '% Idle', 'QC Returns'];
+    var LX = [[{ v: 'Detalhe por pessoa e dia', s: XS.tit }], [{ v: periodo, s: XS.sub }], null, cabX.map(function (c) { return { v: c, s: XS.cab }; })];
+    D.tar.slice().sort(function (a, b) { return a.j.dia < b.j.dia ? -1 : a.j.dia > b.j.dia ? 1 : a.nome.localeCompare(b.nome); }).forEach(function (t) {
+      if (!ok(t)) { LX.push([{ v: ddmmA(t.j.dia), s: XS.ctr }, { v: t.nome, s: XS.txt }, { v: t.r && t.r.erro ? '⚠️ ' + t.r.erro : 'Sem scan in', s: XS.sub }]); return; }
+      var r = t.r, at = (t.at || []).filter(function (a) { return a.use_time >= 60 && !/^(scanin|scanout)$/i.test(a.act_name); }), pr = at.filter(function (a) { return !/^(idle|breakmeal)$/i.test(a.act_name); })[0];
+      LX.push([{ v: ddmmA(t.j.dia), s: XS.ctr }, { v: t.nome, s: XS.txt }, { v: hhmm(r.sin), s: XS.ctr }, { v: r.sout >= r.sin ? hhmm(r.sout) : 'ainda no CD', s: XS.ctr }, { v: pr ? pr.act_name : '—', s: XS.txt }, { v: at.slice(0, 4).map(function (a) { return a.act_name + ' ' + dur(a.use_time); }).join(' · '), s: XS.txt },
+        cellH(r.wh), cellH(r.brk), cellH(r.work), cellH(r.ret), cellH(r.idle), pc(r), { v: t.qc, s: XS.int }]);
+    });
+
+    // ===== Dashboard =====
+    var LB = [], M = [], alt = {};
+    function put(r, c, v) { while (LB.length <= r) LB.push([]); LB[r][c] = v; }
+    put(0, 1, { v: 'Relatório de Alocação — meu pessoal', s: XS.tit }); M.push('B1:S1'); alt[0] = 32;
+    put(1, 1, { v: periodo + ' · ' + gerado, s: XS.sub }); M.push('B2:S2');
+    var kpis = [['Pessoas presentes', presentes.length, XS.kValE, D.ps.length + ' na lista'], ['Dias-pessoa trabalhados', T.dias, XS.kValE, 'scan in no horário'], ['Horas no CD', Math.round(h(T.wh)) + ' h', XS.kValE, 'break ' + Math.round(h(T.brk)) + ' h'],
+      ['% Idle do time', (vT * 100).toFixed(1).replace('.', ',') + '%', vT > META ? XS.kVal : XS.kValE, 'meta ≤ 8%'], ['Aproveitamento', ((1 - vT) * 100).toFixed(1).replace('.', ',') + '%', XS.kValE, 'meta ≥ 92%'], ['Tempo em Returns', (T.work ? 100 * T.ret / T.work : 0).toFixed(1).replace('.', ',') + '%', XS.kValE, fmt(T.qc) + ' avaliações QC']];
+    kpis.forEach(function (k, i) {
+      var c0 = 1 + i * 3;
+      for (var c = c0; c < c0 + 3; c++) { put(3, c, { v: c === c0 ? k[0] : '', s: XS.kLab }); put(4, c, { v: c === c0 ? k[1] : '', s: k[2] }); put(5, c, { v: '', s: k[2] }); put(6, c, { v: c === c0 ? k[3] : '', s: XS.kSub }); }
+      M.push(cL(c0) + '4:' + cL(c0 + 2) + '4', cL(c0) + '5:' + cL(c0 + 2) + '6', cL(c0) + '7:' + cL(c0 + 2) + '7');
+    });
+    alt[3] = 20; alt[4] = 22; alt[5] = 22; alt[6] = 18;
+    // tabela "onde o tempo foi" (fonte da rosca) + resumo por pessoa
+    var r0 = 50;
+    put(r0 - 2, 1, { v: 'Resumo por pessoa', s: XS.sec }); put(r0 - 2, 13, { v: 'Onde o tempo do time foi', s: XS.sec });
+    var cabR = [['Pessoa', 3], ['Dias', 1], ['Horas no CD', 1], ['Trabalho', 1], ['Returns', 1], ['Idle', 1], ['% Idle', 1], ['Status', 2]];
+    function linhaR(r, cels) { var c = 1; cels.forEach(function (x, i) { var w = cabR[i][1]; for (var k = 0; k < w; k++) put(r, c + k, k ? { v: '', s: x.s } : x); if (w > 1) M.push(cL(c) + (r + 1) + ':' + cL(c + w - 1) + (r + 1)); c += w; }); }
+    linhaR(r0 - 1, cabR.map(function (c) { return { v: c[0], s: XS.cab }; }));
+    pk.forEach(function (k, i) { var x = porP[k], v = pIdle(x); linhaR(r0 + i, [{ v: x.nome, s: XS.txt }, { v: x.dias, s: XS.int }, cellH(x.wh), cellH(x.work), cellH(x.ret), cellH(x.idle), pc(x), { v: v > META ? '❌ Acima' : '✅ Dentro', s: XS.ctr }]); });
+    linhaR(r0 + nP, [{ v: 'Total do time', s: XS.tTxt }, { v: T.dias, s: XS.tInt }, cellH(T.wh, 1), cellH(T.work, 1), cellH(T.ret, 1), cellH(T.idle, 1), { v: Math.round(vT * 10000) / 10000, s: XS.tPct }, { v: vT > META ? '❌ Acima' : '✅ Dentro', s: XS.tTxt }]);
+    put(r0 - 1, 13, { v: 'Categoria', s: XS.cab }); put(r0 - 1, 14, { v: '', s: XS.cab }); M.push('N' + r0 + ':O' + r0); put(r0 - 1, 15, { v: 'Horas', s: XS.cab }); put(r0 - 1, 16, { v: '% do tempo', s: XS.cab });
+    var catTot = CATS.reduce(function (s, c) { return s + (T[c[0]] || 0); }, 0);
+    CATS.forEach(function (c, i) { put(r0 + i, 13, { v: c[1], s: XS.txt }); put(r0 + i, 14, { v: '', s: XS.txt }); M.push('N' + (r0 + i + 1) + ':O' + (r0 + i + 1)); put(r0 + i, 15, cellH(T[c[0]])); put(r0 + i, 16, { v: catTot ? Math.round(10000 * T[c[0]] / catTot) / 10000 : 0, s: XS.pct }); });
+    var DSH = "'Dashboard'", PP = "'Por pessoa'", PD = "'Por dia'";
+    var g = [
+      { de: [1, 8], ate: [10, 27], xml: chBarras({ titulo: '% Idle por dia (meta 8%)', cat: PD + '!$A$5:$A$' + fimD, series: [{ nome: '% Idle', ref: PD + '!$H$5:$H$' + fimD, cor: 'EE4D2D', lbl: '0.0%', pos: 'outEnd' }], linha: { nome: 'Meta 8%', ref: PD + '!$I$5:$I$' + fimD, cor: '111827' }, fmt: '0%', legenda: true }) },
+      { de: [10, 8], ate: [19, 27], xml: chRosca({ titulo: 'Onde o tempo do time foi', cat: DSH + '!$N$' + (r0 + 1) + ':$N$' + (r0 + CATS.length), ref: DSH + '!$P$' + (r0 + 1) + ':$P$' + (r0 + CATS.length), cores: CATS.map(function (c) { return c[2]; }) }) },
+      { de: [1, 28], ate: [10, 47], xml: chBarras({ titulo: '% Idle por pessoa (maior → menor)', horiz: true, cat: PP + '!$A$5:$A$' + fimP, series: [{ nome: '% Idle', ref: PP + '!$O$5:$O$' + fimP, cor: 'EE4D2D', lbl: '0.0%', pos: 'outEnd' }], fmt: '0%', gap: 40 }) },
+      { de: [10, 28], ate: [19, 47], xml: chBarras({ titulo: 'Horas por área — cada pessoa', horiz: true, empilhado: true, cat: PP + '!$A$5:$A$' + fimP, series: CATS.slice(0, 5).map(function (c, i) { return { nome: c[1], ref: PP + '!$' + cL(8 + i) + '$5:$' + cL(8 + i) + '$' + fimP, cor: c[2] }; }).concat([{ nome: 'Idle', ref: PP + '!$N$5:$N$' + fimP, cor: 'DC2626' }, { nome: 'Break', ref: PP + '!$G$5:$G$' + fimP, cor: 'CBD5E1' }]), fmt: '0', gap: 40, legenda: true }) }
+    ];
+    var abas = [
+      { nome: 'Dashboard', linhas: LB, merges: M, alt: alt, larg: [2].concat(Array(18).fill(9.5)).concat([2]), graficos: g, zoom: 90, umaPagina: true },
+      { nome: 'Por pessoa', linhas: LP, larg: [30, 34, 10, 11, 11, 11, 9, 10, 10, 10, 10, 10, 13, 9, 10, 13, 10, 14], congelar: 4, cor: '2563EB' },
+      { nome: 'Por dia', linhas: LD, larg: [10, 12, 12, 10, 11, 11, 10, 10, 10, 11], congelar: 4, cor: 'F59E0B' },
+      { nome: 'Atividades', linhas: LA, larg: [30].concat(top.map(function () { return 13; })).concat(resto.length ? [11] : []).concat([11, 30]), congelar: 4, cor: '8B5CF6' },
+      { nome: 'Detalhe', linhas: LX, larg: [8, 30, 9, 11, 22, 60, 11, 9, 10, 10, 9, 9, 10], congelar: 4, cor: '64748B' }
+    ];
+    return { abas: abas, resumo: { pessoas: presentes.length, dias: T.dias, idle: vT, ret: T.work ? T.ret / T.work : 0 }, nome: 'Relatório de Alocação PE ' + ddmmA(D.js[0].dia).replace('/', '-') + (D.js.length > 1 ? ' a ' + ddmmA(D.js[D.js.length - 1].dia).replace('/', '-') : '') + '.xlsx' };
+  }
+  $('alRel').onclick = async function () {
+    var b = this; b.disabled = true;
+    try {
+      var D = await alColetarTudo(alAviso);
+      alAviso('Montando a planilha com dashboard e gráficos…', 97);
+      var R = alMontarRelatorio(D);
+      baixarBlob(await xlsxRico(R.abas), R.nome);
+      alAviso('✅ Relatório baixado: ' + R.resumo.pessoas + ' pessoas · ' + R.resumo.dias + ' dias-pessoa · idle ' + (R.resumo.idle * 100).toFixed(1).replace('.', ',') + '% · ' + (R.resumo.ret * 100).toFixed(1).replace('.', ',') + '% do trabalho em Returns', 100);
+    } catch (e) { alAviso('❌ ' + e.message, 0); }
+    b.disabled = false;
   };
   alPessTela();
   if (cfg.alTRon) setTimeout(function () { alLigar(true); }, 3000);
