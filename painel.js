@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '1.34.0';
+  var VERSAO = '1.35.0';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   // Dois modos no mesmo código: operação (extensão "Painel Qualidade") e gestão (extensão "Qualidade Sup", carrega com ?modo=sup)
   var SCR = document.currentScript, SUP = /[?&]modo=sup\b/.test((SCR && SCR.src) || '') || window.__painelForcarSup === true;
@@ -886,6 +886,11 @@
         '<h3>On-Hand</h3><label>Zonas para remover (uma por linha)</label><textarea id="zonas"></textarea>' +
         '<label class="ck" style="margin-top:12px"><input type="checkbox" id="dup"> Remover linhas duplicadas</label>' +
         '<div style="margin-top:14px;display:flex;gap:8px"><button class="btn l" id="salvar">Salvar</button><button class="btn" id="padrao">Voltar ao padrão</button><span id="msg" class="ok" style="align-self:center;font-size:13px"></span></div>' +
+      '</div>' +
+      '<div class="card" id="cfgTime" style="max-width:560px;margin-top:16px;display:none"><h3>🤝 Coleta automática do time</h3>' +
+        '<div class="dica" style="margin-top:0">Coloque a chave do time uma vez. Depois disso este painel coleta sozinho (alertas de idle, relatório das 00:00, produtividade) sempre que o WMS estiver aberto. Não precisa clicar em nada.</div>' +
+        '<div class="prl"><input id="ctChave2" type="password" autocomplete="off" placeholder="Chave do time (peça pro Daniel)" style="flex:1;min-width:180px"><button class="btn l" id="ctConectar2">🔗 Conectar</button></div>' +
+        '<div class="dica" id="ctSt2"></div>' +
       '</div></section>' +
     '</main></div><div class="alca" id="alca" title="Arraste para mudar o tamanho"></div>' +
     '<div class="lock" id="lock"><form class="lkbox" id="lkBox" autocomplete="off"><div class="ico">🔒</div><h2>' + NOME + '</h2><p>Área restrita do time de qualidade.<br>Digite a senha para entrar.</p>' +
@@ -923,7 +928,9 @@
   var VISTAS = SUP ? ['onhand', 'cub', 'rt', 'start', 'rel', 'etq', 'nw', 'prod', 'ret', 'aloc'] : ['cub', 'rt', 'start', 'etq', 'retme'];
   raiz.querySelectorAll('.mi[data-v]').forEach(function (b) { if (b.dataset.v !== 'config' && VISTAS.indexOf(b.dataset.v) < 0) b.style.display = 'none'; });
   raiz.querySelector('.mi[data-v="' + VISTAS[0] + '"]').onclick();
-  if (SUP) { var pl0 = $('pilula'); pl0.style.borderLeftColor = '#2563EB'; pl0.style.top = '58%'; }
+  if (SUP) { var pl0 = $('pilula'); pl0.style.borderLeftColor = '#2563EB'; pl0.style.top = '58%'; $('cfgTime').style.display = 'block'; }
+  // Alocação (configuração do time, relatórios, alertas) aparece só para o dono; a coleta roda em segundo plano para todos
+  if (SUP) { var miAl = raiz.querySelector('.mi[data-v="aloc"]'); miAl.style.display = 'none'; retSouDono().then(function (d) { if (d) miAl.style.display = ''; }); }
   
   /* ---------- Janela: maximizado / janela / minimizado, mover e redimensionar ---------- */
   var app = $('app'), pil = $('pilula');
@@ -2569,7 +2576,9 @@
   function ctTela(msg) {
     $('ctOn').checked = !!cfg.ctOn;
     var liga = [cfg.qiOn ? 'alertas de idle' : '', cfg.irAuto ? 'fechamento de idle 00:00' : '', cfg.qrAuto ? 'relatório da Qualidade 00:00' : '', cfg.prodAuto ? 'produtividade' : ''].filter(Boolean).join(', ');
-    $('ctSt').innerHTML = (msg ? msg + '<br>' : '') + (cfg.ctOn ? '🟢 Coletando' + (liga ? ': ' + liga : ' (nada ligado na configuração do time)') + (cfg.ctEm ? ' · configuração de ' + new Date(cfg.ctEm).toLocaleString('pt-BR').slice(0, 17) : '') : '⚪ Este painel não está coletando.');
+ var htm = (msg ? msg + '<br>' : '') + (cfg.ctOn ? '🟢 Coletando' + (liga ? ': ' + liga : ' (nada ligado na configuração do time)') + (cfg.ctEm ? ' · configuração de ' + new Date(cfg.ctEm).toLocaleString('pt-BR').slice(0, 17) : '') : '⚪ Este painel não está coletando.');
+    $('ctSt').innerHTML = htm; if ($('ctSt2')) $('ctSt2').innerHTML = htm;
+    if (cfg.qiTok && $('ctChave2')) $('ctChave2').placeholder = '•••••• chave salva (deixe vazio para manter)';
   }
   async function ctLer(silencioso) {
     try { var j = await ctPost('/config/ler', {}); ctAplicar(j.config); ctTela(silencioso ? '' : '✅ Configuração do time carregada (' + ((j.config && j.config.pessoal) || []).length + ' pessoas).'); }
@@ -2588,6 +2597,7 @@
     $('ctChave').value = ''; cfg.qiUrl = cfg.qiUrl || QI_PADRAO; cfg.ctOn = true; salvarCfg(); ctLer(false);
   };
   $('ctAtualizar').onclick = function () { ctLer(false); };
+  $('ctConectar2').onclick = function () { var k = $('ctChave2').value.trim(); if (!k && !cfg.qiTok) { $('ctSt2').textContent = 'Digite a chave do time.'; return; } $('ctChave').value = k; $('ctChave2').value = ''; $('ctConectar').onclick(); };
   $('ctOn').onchange = function () { cfg.ctOn = this.checked; salvarCfg(); if (cfg.ctOn) ctLer(false); else ctTela(); };
   $('ctPublicar').onclick = function () { var a = $('ctAdmin').value.trim(); if (a) cfg.ctAdmin = a; $('ctAdmin').value = ''; salvarCfg(); ctPublicar(false); };
   if (cfg.ctAdmin) $('ctAdmin').placeholder = '•••••• chave de admin salva';
@@ -2683,14 +2693,14 @@
     c.fillStyle = '#F4F5F7'; c.fillRect(0, 0, W, H); c.fillStyle = '#0B0B0C'; c.fillRect(0, 0, W, 64);
     rr(PAD, 16, 32, 32, 7, LAR); tx('Q', PAD + 16, 39, 'bold 18px ' + F, '#fff', 'center');
     tx('QUALIDADE', PAD + 44, 30, 'bold 13px ' + M, '#fff'); tx('DAILY REPORT', PAD + 44, 48, 'bold 13px ' + M, LAR);
-    tx(fechado ? 'Fechamento do time de Qualidade' : 'Parcial do time de Qualidade', 200, 32, 'bold 22px ' + F, '#fff');
+    tx(fechado ? 'Resumo do dia ' + ddmm + ' — time de Qualidade' : 'Parcial do time de Qualidade', 200, 32, 'bold 22px ' + F, '#fff');
     tx('BRFPE1 · supervisora Isabel · ' + D.pessoas.length + ' pessoas na lista', 200, 51, '12px ' + F, '#9CA3AF');
-    var ref = 'Ref ' + ddmm + ' · 00:00 → ' + ateTxt + (fechado ? ' · fechado' : ''); c.font = '12px ' + M; var wr = c.measureText(ref).width + 34;
+    var ref = 'Ref ' + ddmm + ' · 00:00 → ' + (fechado ? '23:59:59 · fechado' : ateTxt); c.font = '12px ' + M; var wr = c.measureText(ref).width + 34;
     rr(W - PAD - wr, 18, wr, 28, 14, '#111827', '#374151'); c.beginPath(); c.arc(W - PAD - wr + 14, 32, 4, 0, 7); c.fillStyle = fechado ? '#22C55E' : '#F59E0B'; c.fill(); tx(ref, W - PAD - 12, 36, '12px ' + M, '#E5E7EB', 'right');
     // faixa laranja
     var gy = 76, gr = c.createLinearGradient(PAD, 0, W - PAD, 0); gr.addColorStop(0, '#E8402A'); gr.addColorStop(1, '#F7754A');
     rr(PAD, gy, W - 2 * PAD, 104, 14, null); c.fillStyle = gr; c.fill();
-    tx((fechado ? 'Resumo do dia ' : 'Resumo de hoje até ' + ateTxt + ' · ') + ddmm, PAD + 22, gy + 40, 'bold 24px ' + F, '#fff');
+    tx(fechado ? 'Resumo do dia ' + ddmm + ' · das 00:00 até 23:59:59' : 'Resumo de hoje ' + ddmm + ' · das 00:00 até ' + ateTxt, PAD + 22, gy + 40, 'bold 24px ' + F, '#fff');
     var itens = [['Presentes', pres.length + ' de ' + D.pessoas.length, false], ['Idle', pc1(pT), pT > META], ['Returns avaliados', D.ret ? fmt(D.ret.tasks) : '—', false],
       ['Backlog Returns', eosSoma == null ? '—' : fmt(eosSoma) + ' · ' + D.eos.length + ' LHs', eosSoma > 0], ['Cubagem acionável', D.cub ? fmt(D.cub.acion) + ' SKUs' : '—', D.cub && D.cub.acion > 0]], lx = PAD + 22;
     itens.forEach(function (it) {
@@ -2777,7 +2787,7 @@
   async function qrMandar(R) {
     var falta = qiPronto(); if (falta) throw new Error(falta);
     var s = R.resumo, ddmm = R.dia.split('-').reverse().slice(0, 2).join('/');
-    var texto = '📋 ' + (s.fechado ? 'Fechamento' : 'Parcial') + ' da Qualidade ' + ddmm + (s.fechado ? '' : ' até ' + s.ateTxt) + ' · presentes ' + s.pres + '/' + s.total + ' · idle ' + (s.pT * 100).toFixed(1).replace('.', ',') + '%' +
+    var texto = '📋 ' + (s.fechado ? 'Resumo do dia ' + ddmm + ' (00:00 até 23:59:59)' : 'Parcial da Qualidade ' + ddmm + ' (00:00 até ' + s.ateTxt + ')') + ' · presentes ' + s.pres + '/' + s.total + ' · idle ' + (s.pT * 100).toFixed(1).replace('.', ',') + '%' +
       (s.qc != null ? ' · Returns ' + s.qc + ' (' + s.qcTime + ' do time)' : '') + (s.eos != null ? ' · backlog Returns ' + s.eos + ' em ' + s.lhs + ' LHs' : '') + (s.cub != null ? ' · cubagem acionável ' + s.cub + ' SKUs' + (s.cubTime != null ? ' (' + s.cubTime + ' cubados pelo time)' : '') : '');
     var url = String(cfg.qiUrl).replace(/\/idle\/?$/, '') + '/relatorio';
     var r = await ponte('qualito', { url: url, token: cfg.qiTok, corpo: JSON.stringify({ tipo: 'relatorio_qualidade', whs: 'BRFPE1', dia: R.dia, chave: 'qualidade|' + R.dia + '|' + (s.fechado ? 'fechamento' : s.ateTxt), texto: texto, imagem_png_base64: R.png.b64 }) }), j = null;
