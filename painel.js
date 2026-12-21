@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '1.29.0';
+  var VERSAO = '1.30.0';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   // Dois modos no mesmo código: operação (extensão "Painel Qualidade") e gestão (extensão "Qualidade Sup", carrega com ?modo=sup)
   var SCR = document.currentScript, SUP = /[?&]modo=sup\b/.test((SCR && SCR.src) || '') || window.__painelForcarSup === true;
@@ -870,6 +870,12 @@
             '<div class="dica" id="alEdSt"></div></div>' +
           '<div class="dica" id="alSoDono" style="display:none">Só o dono do painel pode mudar essa lista.</div>' +
           '<div class="chips" id="alChips" style="margin-top:12px"></div>' +
+          '<h4 style="margin-top:20px">🤝 Coleta do time</h4>' +
+          '<div class="dica" id="ctSt" style="margin-top:0">Quem estiver com o Qualidade Sup aberto ajuda a coletar: alertas de idle, fechamento das 00:00 e produtividade. Assim não depende de um notebook só.</div>' +
+          '<div class="prl"><input id="ctChave" type="password" autocomplete="off" placeholder="Chave do time (peça pro Daniel)" style="flex:1;min-width:180px"><button class="btn l" id="ctConectar">🔗 Conectar</button></div>' +
+          '<div class="prl"><label class="ck"><input type="checkbox" id="ctOn"> Este painel ajuda a coletar</label><button class="btn" id="ctAtualizar">🔄 Puxar configuração</button></div>' +
+          '<div id="ctDono" style="display:none;margin-top:6px"><div class="prl"><input id="ctAdmin" type="password" autocomplete="off" placeholder="Chave de admin (só você)" style="flex:1;min-width:180px"><button class="btn" id="ctPublicar">📤 Publicar configuração pro time</button></div>' +
+            '<div class="dica">Publica a lista do pessoal, a lista de turnos do Returns, a tolerância e o que está ligado (alertas, fechamento, produtividade). Depois de salvar, publica sozinho.</div></div>' +
         '</div></div>' +
       '</section>' +
       '<section class="view" id="v-config"><h1>Configurações</h1><p class="sub">Ficam salvas neste navegador.</p><div class="card" style="max-width:560px">' +
@@ -1540,6 +1546,7 @@
     cfg.retPessoal = { pessoas: pess, em: Date.now() }; salvarCfg();
     $('retCfgEd').style.display = 'none';
     retCfgAplicar(cfg.retPessoal, '✅ Salvo: ' + pess.length + ' pessoas.');
+    if (SUP && cfg.ctAdmin && typeof ctPublicar === 'function') ctPublicar(true);
   };
   $('retTurno').value = cfg.retTurnoSel || '';
   $('retTurno').onchange = function () { cfg.retTurnoSel = this.value; salvarCfg(); retTela(); };
@@ -1803,6 +1810,7 @@
     });
     cfg.alPessoal = ps; salvarCfg(); alPessTela();
     $('alEdSt').innerHTML = '✅ Lista salva: ' + ps.length + ' pessoas.';
+    if (cfg.ctAdmin) ctPublicar(true);
     if (alTRon) alAtualizar();
   };
   // quem fez avaliação de Returns (QC) no dia/horário do item 2 → entra na lista (falta clicar Salvar)
@@ -2522,6 +2530,68 @@
     catch (e) { cfg.irFalhaEm = Date.now(); salvarCfg(); $('irSt').textContent = '❌ Fechamento automático não foi: ' + e.message + ' (tento de novo em 10 min)'; }
     irRodando = false;
   }, 60000);
+  // ---------- 🤝 coleta do time: configuração central no Qualito, qualquer Qualidade Sup aberto coleta ----------
+  var QI_PADRAO = 'https://136-248-106-228.sslip.io/idle';
+  function ctBase() { return String(cfg.qiUrl || QI_PADRAO).replace(/\/idle\/?$/, ''); }
+  async function ctPost(caminho, corpo) {
+    var app = String(window[G.app] || '');
+    if (!(temApp && /^ext-/.test(app) && !menorV(app.slice(4), '1.3.0'))) throw new Error('atualize a extensão Qualidade Sup (1.3 ou mais nova)');
+    if (!cfg.qiTok) throw new Error('falta a chave do time');
+    var r = await ponte('qualito', { url: ctBase() + caminho, token: cfg.qiTok, corpo: JSON.stringify(corpo || {}) }), j = null;
+    try { j = JSON.parse(r.texto); } catch (e) {}
+    if (r.status === 401) throw new Error('chave recusada pelo Qualito');
+    if (r.status === 403) throw new Error('chave de admin recusada');
+    if (r.status === 404) throw new Error('o Qualito ainda não tem a configuração do time (falta atualizar o bot)');
+    if (r.status !== 200 || !j || !j.ok) throw new Error('Qualito respondeu ' + r.status + (j && j.erro ? ': ' + j.erro : ''));
+    return j;
+  }
+  function ctAplicar(c) {
+    if (!c) return;
+    if (Array.isArray(c.pessoal)) cfg.alPessoal = c.pessoal;
+    if (c.retPessoal && Array.isArray(c.retPessoal.pessoas)) cfg.retPessoal = c.retPessoal;
+    if (c.qiTol) cfg.qiTol = c.qiTol;
+    cfg.qiUrl = cfg.qiUrl || QI_PADRAO;
+    cfg.qiOn = !!c.idle;
+    if (!!c.fechamento && !cfg.irAuto && !cfg.irUlt) cfg.irUlt = irOntem();
+    cfg.irAuto = !!c.fechamento;
+    if (c.prodTok) cfg.prodTok = c.prodTok;
+    cfg.prodAuto = !!c.produtividade && !!cfg.prodTok;
+    cfg.ctVersao = c.versao || 0; cfg.ctEm = Date.now(); salvarCfg();
+    alPessTela(); retCfgCarregar();
+    $('qiOn').checked = !!cfg.qiOn; $('qiTol').value = cfg.qiTol || 3; $('qiUrl').value = cfg.qiUrl || ''; $('irAuto').checked = !!cfg.irAuto;
+  }
+  function ctTela(msg) {
+    $('ctOn').checked = !!cfg.ctOn;
+    var liga = [cfg.qiOn ? 'alertas de idle' : '', cfg.irAuto ? 'fechamento 00:00' : '', cfg.prodAuto ? 'produtividade' : ''].filter(Boolean).join(', ');
+    $('ctSt').innerHTML = (msg ? msg + '<br>' : '') + (cfg.ctOn ? '🟢 Coletando' + (liga ? ': ' + liga : ' (nada ligado na configuração do time)') + (cfg.ctEm ? ' · configuração de ' + new Date(cfg.ctEm).toLocaleString('pt-BR').slice(0, 17) : '') : '⚪ Este painel não está coletando.');
+  }
+  async function ctLer(silencioso) {
+    try { var j = await ctPost('/config/ler', {}); ctAplicar(j.config); ctTela(silencioso ? '' : '✅ Configuração do time carregada (' + ((j.config && j.config.pessoal) || []).length + ' pessoas).'); }
+    catch (e) { ctTela('⚠️ Não consegui puxar a configuração: ' + escH(e.message) + '.'); }
+  }
+  async function ctPublicar(silencioso) {
+    if (!(await retSouDono())) return;
+    try {
+      if (!cfg.ctAdmin) throw new Error('falta a chave de admin');
+      await ctPost('/config/salvar', { admin: cfg.ctAdmin, config: { versao: Date.now(), pessoal: cfg.alPessoal || [], retPessoal: cfg.retPessoal || { pessoas: [] }, qiTol: Number(cfg.qiTol) || 3, idle: !!cfg.qiOn, fechamento: !!cfg.irAuto, produtividade: !!cfg.prodAuto, prodTok: cfg.prodTok || '' } });
+      cfg.ctEm = Date.now(); salvarCfg(); ctTela('✅ Configuração publicada pro time.');
+    } catch (e) { ctTela((silencioso ? '⚠️ Salvo aqui, mas não publiquei pro time: ' : '❌ ') + escH(e.message) + '.'); }
+  }
+  $('ctConectar').onclick = function () {
+    var k = $('ctChave').value.trim(); if (k) cfg.qiTok = k;
+    $('ctChave').value = ''; cfg.qiUrl = cfg.qiUrl || QI_PADRAO; cfg.ctOn = true; salvarCfg(); ctLer(false);
+  };
+  $('ctAtualizar').onclick = function () { ctLer(false); };
+  $('ctOn').onchange = function () { cfg.ctOn = this.checked; salvarCfg(); if (cfg.ctOn) ctLer(false); else ctTela(); };
+  $('ctPublicar').onclick = function () { var a = $('ctAdmin').value.trim(); if (a) cfg.ctAdmin = a; $('ctAdmin').value = ''; salvarCfg(); ctPublicar(false); };
+  if (cfg.ctAdmin) $('ctAdmin').placeholder = '•••••• chave de admin salva';
+  if (cfg.qiTok) $('ctChave').placeholder = '•••••• chave salva (deixe vazio para manter)';
+  retSouDono().then(function (d) { if (d && SUP) $('ctDono').style.display = 'block'; });
+  ctTela();
+  if (SUP && cfg.ctOn) setTimeout(function () { ctLer(true); }, 5000);
+  setInterval(function () { if (SUP && cfg.ctOn) ctLer(true); }, 30 * 60000);
+  // coletor: mesmo com o tempo real desligado na tela, confere o idle a cada 60 s para os alertas
+  setInterval(function () { if (SUP && cfg.ctOn && cfg.qiOn && !alTRon && alPess().length) alAtualizar(); }, 60000);
   alPessTela();
   if (SUP && cfg.alTRon) setTimeout(function () { alLigar(true); }, 3000);
 
