@@ -5,13 +5,14 @@ const WMS_URL = 'https://wms.ssc.shopee.com.br/';
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Roda dentro de cada quadro da página do Cubiscan: usa a mesma função do botão "Backlog" do site.
-async function cubiscanNoQuadro(whs) {
+async function cubiscanNoQuadro(whs, comCriados) {
   if (!(window.google && google.script && google.script.run)) return { info: 'app do Cubiscan carregando' };
   const chama = (nb) => new Promise((ok, erro) => google.script.run.withSuccessHandler(ok)
     .withFailureHandler((e) => erro(new Error(String((e && e.message) || e)))).getCubbingItemsClient({ nb: nb, whs: whs }));
-  if (!window.__criadoOk) { try { await chama('created'); } catch (e) {} window.__criadoOk = 1; }
+  let criados = null;
+  if (!window.__criadoOk || comCriados) { try { const c = await chama('created'), dc = typeof c === 'string' ? JSON.parse(c) : c; criados = dc && dc.rows ? dc.rows : null; } catch (e) {} window.__criadoOk = 1; }
   const b = await chama('backlog'), d = typeof b === 'string' ? JSON.parse(b) : b;
-  if (d && d.rows && d.rows.length) return { ok: true, dados: { rows: d.rows, lastUpdate: d.lastUpdate || '' } };
+  if (d && d.rows && d.rows.length) return { ok: true, dados: { rows: d.rows, lastUpdate: d.lastUpdate || '', criados: comCriados ? criados : null } };
   return { info: 'Cubiscan respondeu sem linhas' };
 }
 
@@ -77,7 +78,7 @@ chrome.runtime.onMessage.addListener((msg, sender, responder) => {
     try {
       let dados;
       if (msg.acao === 'ping') dados = { versao: chrome.runtime.getManifest().version };
-      else if (msg.acao === 'cubiscan') dados = await rodarEmSite(CUB_URL, cubiscanNoQuadro, [msg.whs || 'BRFPE1'], 120);
+      else if (msg.acao === 'cubiscan') dados = await rodarEmSite(CUB_URL, cubiscanNoQuadro, [msg.whs || 'BRFPE1', !!msg.criados], 150);
       else if (msg.acao === 'eosBacklog') dados = await rodarEmSite(EOS_URL, eosNoQuadro, [], 90);
       else if (msg.acao === 'planilha') dados = await enviarPlanilha(msg.url, msg.corpo);
       else if (msg.acao === 'qualito') dados = await enviarQualito(msg.url, msg.corpo, msg.token);

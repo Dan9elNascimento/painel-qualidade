@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '1.32.0';
+  var VERSAO = '1.33.0';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   // Dois modos no mesmo código: operação (extensão "Painel Qualidade") e gestão (extensão "Qualidade Sup", carrega com ?modo=sup)
   var SCR = document.currentScript, SUP = /[?&]modo=sup\b/.test((SCR && SCR.src) || '') || window.__painelForcarSup === true;
@@ -2639,9 +2639,18 @@
     // 4) Cubagem (Cubiscan · BRFPE1): backlog
     aviso('Cubagem: lendo o Cubiscan…', 88);
     try {
-      var c1 = await ponte('cubiscan', { whs: 'BRFPE1' }), area = {}, velho = 0, soma = 0;
-      (c1.rows || []).forEach(function (row) { var a = areaDe(String(row[15] || row[16] || '')) || 'Outros'; area[a] = (area[a] || 0) + 1; var ag = Number(String(row[7]).replace(',', '.')) || 0; soma += ag; if (ag > 3) velho++; });
-      D.cub = { total: (c1.rows || []).length, area: area, velho: velho, agingMedio: (c1.rows || []).length ? soma / c1.rows.length : 0, atualizado: c1.lastUpdate || '' };
+      // mesma regra do Cubiscan: SKU único; "com estoque" (col. Sim) = acionável, o resto = travado
+      var c1 = await ponte('cubiscan', { whs: 'BRFPE1', criados: true }), sim = {}, nao = {}, tipo = {};
+      (c1.rows || []).forEach(function (r) { var sku = String(r[2]); if (r[14] === 'Sim') sim[sku] = r; else nao[sku] = r; });
+      Object.keys(sim).concat(Object.keys(nao).filter(function (k) { return !sim[k]; })).forEach(function (k) { var r = sim[k] || nao[k], t = r[5] || 'Outro'; tipo[t] = (tipo[t] || 0) + 1; });
+      var acion = Object.keys(sim).length, trav = Object.keys(nao).filter(function (k) { return !sim[k]; }).length;
+      // produtividade: tarefas "Concluída" no dia do relatório, por quem cubou
+      var prod = null, ddmmD = dia.split('-').reverse().slice(0, 2).join('/');
+      if (Array.isArray(c1.criados)) {
+        prod = {};
+        c1.criados.forEach(function (r) { if (r[4] !== 'Concluída' || String(r[18]).slice(0, 5) !== ddmmD) return; var op = String(r[11] || '').toLowerCase(); prod[op] = (prod[op] || 0) + 1; });
+      }
+      D.cub = { acion: acion, trav: trav, total: acion + trav, tipo: tipo, prod: prod, atualizado: c1.lastUpdate || '' };
     } catch (e) { D.erros.cub = e.message; }
     return D;
   }
@@ -2667,6 +2676,8 @@
     lin.forEach(function (l) { var k = retLg(l.rep); qcP[k] = qcP[k] || {}; qcP[k][l.qc] = 1; if (l.cond === 'Retorno ao estoque') rs.ret++; if (/Salvados|Descarte|Liquidate/.test(l.cond)) rs.sd++; });
     var qcDe = function (lg) { return qcP[lg] ? Object.keys(qcP[lg]).length : 0; }, qcTime = D.pessoas.reduce(function (s, p) { return s + qcDe(p.lg); }, 0);
     var eosSoma = D.eos ? D.eos.reduce(function (s, x) { return s + x.saldo; }, 0) : null;
+    function cubDe(p) { return D.cub && D.cub.prod ? (D.cub.prod[String(p.email || '').toLowerCase()] || 0) : 0; }
+    var cubTime = D.pessoas.reduce(function (s, p) { return s + cubDe(p); }, 0);
     // fundo + barra preta
     c.fillStyle = '#F4F5F7'; c.fillRect(0, 0, W, H); c.fillStyle = '#0B0B0C'; c.fillRect(0, 0, W, 64);
     rr(PAD, 16, 32, 32, 7, LAR); tx('Q', PAD + 16, 39, 'bold 18px ' + F, '#fff', 'center');
@@ -2680,7 +2691,7 @@
     rr(PAD, gy, W - 2 * PAD, 104, 14, null); c.fillStyle = gr; c.fill();
     tx((fechado ? 'Resumo do dia ' : 'Resumo de hoje até ' + ateTxt + ' · ') + ddmm, PAD + 22, gy + 40, 'bold 24px ' + F, '#fff');
     var itens = [['Presentes', pres.length + ' de ' + D.pessoas.length, false], ['Idle', pc1(pT), pT > META], ['Returns avaliados', D.ret ? fmt(D.ret.tasks) : '—', false],
-      ['Backlog Returns', eosSoma == null ? '—' : fmt(eosSoma) + ' · ' + D.eos.length + ' LHs', eosSoma > 0], ['Backlog Cubagem', D.cub ? fmt(D.cub.total) + ' SKUs' : '—', D.cub && D.cub.total > 0]], lx = PAD + 22;
+      ['Backlog Returns', eosSoma == null ? '—' : fmt(eosSoma) + ' · ' + D.eos.length + ' LHs', eosSoma > 0], ['Cubagem acionável', D.cub ? fmt(D.cub.acion) + ' SKUs' : '—', D.cub && D.cub.acion > 0]], lx = PAD + 22;
     itens.forEach(function (it) {
       tx(it[0], lx, gy + 78, '15px ' + F, 'rgba(255,255,255,.95)'); c.font = '15px ' + F; lx += c.measureText(it[0]).width + 8;
       c.font = 'bold 14px ' + M; var w = c.measureText(it[1]).width + 16; rr(lx, gy + 61, w, 24, 12, it[2] ? '#9F1239' : '#166534'); tx(it[1], lx + w / 2, gy + 78, 'bold 14px ' + M, '#fff', 'center'); lx += w + 18;
@@ -2718,14 +2729,16 @@
     } else falha(x, D.erros.eos);
     x = xs4[3];
     if (D.cub) {
-      tx('BACKLOG (SKUs)', x + 18, cy + 64, 'bold 11px ' + M, SUAVE); tx(fmt(D.cub.total), x + 18, cy + 108, 'bold 40px ' + M, D.cub.total ? VERM : VERDE);
-      tx('aging médio ' + D.cub.agingMedio.toFixed(1).replace('.', ',') + ' dias · ' + fmt(D.cub.velho) + ' com mais de 3 dias', x + 18, cy + 132, '12px ' + F, SUAVE);
-      lista(x + 18, cy + 170, iw, Object.keys(D.cub.area).sort(function (a, b) { return D.cub.area[b] - D.cub.area[a]; }).slice(0, 4).map(function (a) { return [a, fmt(D.cub.area[a])]; }));
+      tx('COM ESTOQUE · ACIONÁVEL', x + 18, cy + 64, 'bold 11px ' + M, SUAVE); tx(fmt(D.cub.acion), x + 18, cy + 108, 'bold 40px ' + M, VERDE);
+      tx('backlog total ' + fmt(D.cub.total) + ' · ' + fmt(D.cub.trav) + ' sem estoque (travado)', x + 18, cy + 132, '12px ' + F, SUAVE);
+      var lc = Object.keys(D.cub.tipo).map(function (t) { return [t + ' (backlog)', fmt(D.cub.tipo[t])]; });
+      if (D.cub.prod) { lc.unshift(['Cubados no dia pelo time', fmt(cubTime), LAR]); var tc = D.pessoas.filter(function (p) { return cubDe(p); }).sort(function (a, b) { return cubDe(b) - cubDe(a); })[0]; if (tc) lc.push(['Mais cubou: ' + tc.nome, fmt(cubDe(tc))]); }
+      lista(x + 18, cy + 170, iw, lc.slice(0, 4));
     } else falha(x, D.erros.cub);
     // tabela por pessoa
     var ty = cy + ch + 16; rr(PAD, ty, W - 2 * PAD, H - ty - 40, 12, '#fff', BORDA);
     tx('👥  Por pessoa', PAD + 18, ty + 32, 'bold 17px ' + F, TXT); tx('por turno · tempo em idle = Activity Summary do WMS · % idle = idle ÷ (tempo no CD − break) · QC/h = avaliações ÷ horas sem break', PAD + 150, ty + 32, '12px ' + F, SUAVE);
-    var cols = [['PESSOA', 250, 'l'], ['TURNO', 70], ['SCAN IN', 90], ['SCAN OUT', 100], ['NO CD', 90], ['TEMPO EM IDLE', 130], ['% IDLE', 110], ['BREAK', 90], ['RETURNS (QC)', 130], ['QC/H', 90], ['ATIVIDADE PRINCIPAL', 0]];
+    var cols = [['PESSOA', 250, 'l'], ['TURNO', 70], ['SCAN IN', 90], ['SCAN OUT', 100], ['NO CD', 90], ['TEMPO EM IDLE', 130], ['% IDLE', 110], ['BREAK', 90], ['RETURNS (QC)', 120], ['QC/H', 80], ['CUBADOS', 100], ['ATIVIDADE PRINCIPAL', 0]];
     var x0 = PAD + 16, hy = ty + 64, xs = [], xa = x0; cols.forEach(function (k) { xs.push(xa); xa += k[1]; }); cols[cols.length - 1][1] = W - PAD - 16 - xs[xs.length - 1];
     c.fillStyle = '#F9FAFB'; c.fillRect(PAD + 1, hy - 19, W - 2 * PAD - 2, 30);
     cols.forEach(function (k, i) { tx(k[0], k[2] ? xs[i] + 4 : xs[i] + k[1] / 2, hy, 'bold 11px ' + M, SUAVE, k[2] ? 'left' : 'center'); });
@@ -2746,17 +2759,19 @@
       tx(p.brkS ? dur(p.brkS) : '—', xs[7] + cols[7][1] / 2, mid, '13px ' + M, SUAVE, 'center');
       tx(q ? fmt(q) : '—', xs[8] + cols[8][1] / 2, mid, (q ? 'bold ' : '') + '13px ' + M, q ? TXT : SUAVE, 'center');
       tx(q ? (q / horas).toFixed(1).replace('.', ',') : '—', xs[9] + cols[9][1] / 2, mid, '13px ' + M, q ? TXT : SUAVE, 'center');
-      tx(corta(p.princ || '—', cols[10][1] - 10, '13px ' + M), xs[10] + cols[10][1] / 2, mid, '13px ' + M, TXT, 'center');
+      var cb = cubDe(p); tx(cb ? fmt(cb) : (D.cub && D.cub.prod ? '—' : '?'), xs[10] + cols[10][1] / 2, mid, (cb ? 'bold ' : '') + '13px ' + M, cb ? TXT : SUAVE, 'center');
+      tx(corta(p.princ || '—', cols[11][1] - 10, '13px ' + M), xs[11] + cols[11][1] / 2, mid, '13px ' + M, TXT, 'center');
     });
     tx('Gerado pelo Qualidade Sup em ' + new Date().toLocaleString('pt-BR').slice(0, 17) + ' · WMS Staff Tracking e QC Tasks · EOS Returns From Buyer (Registro de Tratativas) · Cubiscan BRFPE1' + (D.cub && D.cub.atualizado ? ' (atualizado ' + D.cub.atualizado + ')' : ''), PAD, H - 14, '12px ' + F, SUAVE);
-    return { canvas: cv, resumo: { pres: pres.length, total: D.pessoas.length, pT: pT, qc: D.ret ? D.ret.tasks : null, qcTime: qcTime, eos: eosSoma, lhs: D.eos ? D.eos.length : 0, cub: D.cub ? D.cub.total : null, ateTxt: ateTxt, fechado: fechado } };
+    if (D.cub && !D.cub.prod) tx('Cubados por pessoa: atualize a extensão Qualidade Sup (1.4) em dpaixao.site/qualidadesup', W - PAD, H - 34, 'bold 12px ' + F, VERM, 'right');
+    return { canvas: cv, resumo: { pres: pres.length, total: D.pessoas.length, pT: pT, qc: D.ret ? D.ret.tasks : null, qcTime: qcTime, eos: eosSoma, lhs: D.eos ? D.eos.length : 0, cub: D.cub ? D.cub.acion : null, cubTime: D.cub && D.cub.prod ? cubTime : null, ateTxt: ateTxt, fechado: fechado } };
   }
   async function qrGerar(dia, ateTs, aviso) { var D = await qrColetar(dia, ateTs, aviso); aviso('Desenhando a imagem…', 96); var R = qrDesenhar(D); R.png = await irPng(R.canvas); R.dia = dia; return R; }
   async function qrMandar(R) {
     var falta = qiPronto(); if (falta) throw new Error(falta);
     var s = R.resumo, ddmm = R.dia.split('-').reverse().slice(0, 2).join('/');
     var texto = '📋 ' + (s.fechado ? 'Fechamento' : 'Parcial') + ' da Qualidade ' + ddmm + (s.fechado ? '' : ' até ' + s.ateTxt) + ' · presentes ' + s.pres + '/' + s.total + ' · idle ' + (s.pT * 100).toFixed(1).replace('.', ',') + '%' +
-      (s.qc != null ? ' · Returns ' + s.qc + ' (' + s.qcTime + ' do time)' : '') + (s.eos != null ? ' · backlog Returns ' + s.eos + ' em ' + s.lhs + ' LHs' : '') + (s.cub != null ? ' · backlog cubagem ' + s.cub + ' SKUs' : '');
+      (s.qc != null ? ' · Returns ' + s.qc + ' (' + s.qcTime + ' do time)' : '') + (s.eos != null ? ' · backlog Returns ' + s.eos + ' em ' + s.lhs + ' LHs' : '') + (s.cub != null ? ' · cubagem acionável ' + s.cub + ' SKUs' + (s.cubTime != null ? ' (' + s.cubTime + ' cubados pelo time)' : '') : '');
     var url = String(cfg.qiUrl).replace(/\/idle\/?$/, '') + '/relatorio';
     var r = await ponte('qualito', { url: url, token: cfg.qiTok, corpo: JSON.stringify({ tipo: 'relatorio_qualidade', whs: 'BRFPE1', dia: R.dia, chave: 'qualidade|' + R.dia + '|' + (s.fechado ? 'fechamento' : s.ateTxt), texto: texto, imagem_png_base64: R.png.b64 }) }), j = null;
     try { j = JSON.parse(r.texto); } catch (e) {}

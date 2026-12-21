@@ -8,7 +8,7 @@
     if (PERMITIDAS.indexOf(p.acao) < 0) return;
     function responder(ok, dados) { window.postMessage({ __painelS: 'resposta', id: p.id, ok: ok, json: JSON.stringify(dados) }, location.origin); }
     try {
-      chrome.runtime.sendMessage({ acao: p.acao, whs: p.whs, url: p.url, corpo: p.corpo, token: p.token }, function (r) {
+      chrome.runtime.sendMessage({ acao: p.acao, whs: p.whs, url: p.url, corpo: p.corpo, token: p.token, criados: p.criados }, function (r) {
         if (chrome.runtime.lastError || !r) return responder(false, { erro: (chrome.runtime.lastError && chrome.runtime.lastError.message) || 'A extensão não respondeu. Recarregue a página (F5).' });
         responder(!!r.ok, r.ok ? r.dados : { erro: r.erro });
       });
