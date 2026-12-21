@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '1.27.0';
+  var VERSAO = '1.28.0';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   // Dois modos no mesmo código: operação (extensão "Painel Qualidade") e gestão (extensão "Qualidade Sup", carrega com ?modo=sup)
   var SCR = document.currentScript, SUP = /[?&]modo=sup\b/.test((SCR && SCR.src) || '') || window.__painelForcarSup === true;
@@ -852,7 +852,7 @@
           '<div class="prl"><button class="imp" id="alRel" style="background:#1f2328">📊 Relatório de alocação (todo o meu pessoal)</button></div>' +
           '<h4><span class="n">4</span>🚨 Alerta de idle no Qualito</h4>' +
           '<div class="prl"><label class="ck"><input type="checkbox" id="qiOn"> Ligado (funciona junto com o tempo real do item 1)</label> tolerância <input type="number" id="qiTol" min="1" max="60" value="3" style="width:60px"> min</div>' +
-          '<div class="prl"><input id="qiUrl" placeholder="https://qualito.dpaixao.site/idle" style="flex:1;min-width:260px"></div>' +
+          '<div class="prl"><input id="qiUrl" placeholder="https://136-248-106-228.sslip.io/idle" style="flex:1;min-width:260px"></div>' +
           '<div class="prl"><input id="qiTok" type="password" autocomplete="off" placeholder="Token do Qualito" style="flex:1;min-width:200px"><button class="btn l" id="qiSalvar">💾 Salvar</button><button class="btn" id="qiTeste">📨 Enviar teste (só pra você)</button></div>' +
           '<div class="dica" id="qiSt">Quem da sua lista ficar em IDLE mais que a tolerância é avisado no grupo da qualidade e no privado (uma vez por evento). O token fica guardado só neste navegador.</div>' +
           '<div class="dica" style="margin-top:6px">Usa o mesmo período e horário do item 2, com <b>todo</b> o pessoal da lista (não só Returns). Baixa uma planilha pronta pra apresentar: <b>Dashboard</b> com indicadores e 4 gráficos, Por pessoa, Por dia, Atividades (em que cada um passou o tempo) e Detalhe com scan in / scan out.</div>' +
@@ -1864,9 +1864,10 @@
     var d = new Date(), m = d.getHours() * 60 + d.getMinutes();
     return m >= 360 && m < 732 ? 'T1' : m >= 732 && m <= 1296 ? 'T2' : 'T3';
   }
+  var QI_HOST = /^https:\/\/(([a-z0-9-]+\.)*dpaixao\.site|136-248-106-228\.sslip\.io)\//i;
   function qiPronto() {
     var app = String(window[G.app] || '');
-    if (!(temApp && /^ext-/.test(app) && !menorV(app.slice(4), '1.2.0'))) return 'Atualize a extensão Qualidade Sup (versão 1.2 ou mais nova) em dpaixao.site/qualidadesup.';
+    if (!(temApp && /^ext-/.test(app) && !menorV(app.slice(4), '1.3.0'))) return 'Atualize a extensão Qualidade Sup (versão 1.3 ou mais nova) em dpaixao.site/qualidadesup.';
     if (!cfg.qiUrl) return 'Falta o link do Qualito.'; if (!cfg.qiTok) return 'Falta o token do Qualito.';
     return '';
   }
@@ -2327,7 +2328,7 @@
   if (cfg.qiTok) $('qiTok').placeholder = '•••••• token salvo (deixe vazio para manter)';
   $('qiSalvar').onclick = function () {
     var u = $('qiUrl').value.trim();
-    if (u && !/^https:\/\/([a-z0-9-]+\.)*dpaixao\.site\//i.test(u)) { $('qiSt').textContent = '❌ O link tem que ser https://…dpaixao.site/… (ex.: https://qualito.dpaixao.site/idle).'; return; }
+    if (u && !QI_HOST.test(u)) { $('qiSt').textContent = '❌ O link tem que ser o do servidor do Qualito (https://136-248-106-228.sslip.io/idle) ou um https://…dpaixao.site/….'; return; }
     cfg.qiUrl = u; cfg.qiTol = Math.max(1, Math.min(60, Number($('qiTol').value) || 3)); cfg.qiOn = $('qiOn').checked;
     if ($('qiTok').value.trim()) cfg.qiTok = $('qiTok').value.trim();
     $('qiTok').value = ''; if (cfg.qiTok) $('qiTok').placeholder = '•••••• token salvo (deixe vazio para manter)';

@@ -2,7 +2,7 @@
 (function () {
   if (window.top !== window) return;
   var PAINEL_JS = 'https://dan9elnascimento.github.io/painel-qualidade/painel.js?modo=sup';
-  window.__painelAppSup = 'ext-1.2.0';
+  window.__painelAppSup = 'ext-1.3.0';
   window.painelPonteSup = function (json) { window.postMessage({ __painelS: 'pedido', json: json }, location.origin); };
   window.addEventListener('message', function (e) {
     if (e.source !== window || !e.data || e.data.__painelS !== 'resposta') return;

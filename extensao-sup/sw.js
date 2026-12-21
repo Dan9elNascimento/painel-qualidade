@@ -67,7 +67,7 @@ async function enviarPlanilha(url, corpo) {
 
 // Alerta de idle: manda para o bot Qualito (só no domínio dpaixao.site, com o token no cabeçalho)
 async function enviarQualito(url, corpo, token) {
-  if (!/^https:\/\/([a-z0-9-]+\.)*dpaixao\.site\/[^\s]*$/i.test(String(url || ''))) throw new Error('Link do Qualito inválido (tem que ser https://…dpaixao.site/…).');
+  if (!/^https:\/\/(([a-z0-9-]+\.)*dpaixao\.site|136-248-106-228\.sslip\.io)\/[^\s]*$/i.test(String(url || ''))) throw new Error('Link do Qualito inválido.');
   const r = await fetch(url, { method: 'POST', body: String(corpo || ''), headers: { 'content-type': 'application/json', 'x-qualito-token': String(token || '') }, credentials: 'omit' });
   return { status: r.status, texto: await r.text() };
 }
