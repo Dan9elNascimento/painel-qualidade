@@ -2,13 +2,18 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '1.25.0';
+  var VERSAO = '1.26.0';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
-  var ID = 'painel-qualidade-raiz';
+  // Dois modos no mesmo código: operação (extensão "Painel Qualidade") e gestão (extensão "Qualidade Sup", carrega com ?modo=sup)
+  var SCR = document.currentScript, SUP = /[?&]modo=sup\b/.test((SCR && SCR.src) || '') || window.__painelForcarSup === true;
+  var G = SUP ? { raiz: 'painel-qualidade-sup-raiz', alt: '__painelSup', ponte: 'painelPonteSup', resp: '__painelRespostaSup', app: '__painelAppSup', chave: 'painelQualidadeSup_cfg' }
+              : { raiz: 'painel-qualidade-raiz', alt: '__painelQualidade', ponte: 'painelPonte', resp: '__painelResposta', app: '__painelApp', chave: 'painelQualidade_cfg' };
+  var NOME = SUP ? 'Qualidade Sup' : 'Painel Qualidade', ICONE = SUP ? '📊' : '⚙️', SITE = SUP ? 'https://dpaixao.site/qualidadesup' : 'https://dpaixao.site/qualidade';
+  var ID = G.raiz;
   var ZONAS_PADRAO = ['AV', 'D', 'DEM', 'EXZO', 'MI', 'MO', 'OS', 'RO', 'TS', 'RTS'];
 
   var antigo = document.getElementById(ID);
-  if (antigo) { if (window.__painelQualidade) window.__painelQualidade.alternar(); else antigo.style.display = antigo.style.display === 'none' ? '' : 'none'; return; }
+  if (antigo) { if (window[G.alt]) window[G.alt].alternar(); else antigo.style.display = antigo.style.display === 'none' ? '' : 'none'; return; }
 
   /* ===================== UTILIDADES ===================== */
   var enc = new TextEncoder();
@@ -19,8 +24,10 @@
   function baixarBlob(blob, nome) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 5000); }
 
   /* ===================== CONFIG (por pessoa, neste navegador) ===================== */
-  var CHAVE = 'painelQualidade_cfg';
+  var CHAVE = G.chave;
   var cfg = { zonas: ZONAS_PADRAO.slice(), dup: true, cubMin: 150, cubMax: 230, ohLotes: true, ohMax: 230 };
+  // a gestão começa com as configurações que já estavam no painel (token, listas, automáticos…)
+  try { if (SUP && !localStorage.getItem(CHAVE) && localStorage.getItem('painelQualidade_cfg')) localStorage.setItem(CHAVE, localStorage.getItem('painelQualidade_cfg')); } catch (e) {}
   try { var salvo = JSON.parse(localStorage.getItem(CHAVE) || 'null'); if (salvo) for (var k in salvo) cfg[k] = salvo[k]; } catch (e) {}
   function salvarCfg() { try { localStorage.setItem(CHAVE, JSON.stringify(cfg)); } catch (e) {} }
   // link do app da planilha "Produtividade Hora a Hora PE" (só contas Shopee acessam). O token NÃO fica aqui: cada um cola uma vez e fica salvo no navegador.
@@ -409,15 +416,15 @@
 
 
   /* ===================== PONTE COM O APP (Painel Qualidade.exe) ===================== */
-  var temApp = typeof window.painelPonte === 'function';
+  var temApp = typeof window[G.ponte] === 'function';
   var pendentes = {};
-  window.__painelResposta = function (id, ok, json) { var p = pendentes[id]; if (!p) return; delete pendentes[id]; var d = JSON.parse(json); ok ? p.ok(d) : p.erro(new Error(d.erro || 'erro no app')); };
+  window[G.resp] = function (id, ok, json) { var p = pendentes[id]; if (!p) return; delete pendentes[id]; var d = JSON.parse(json); ok ? p.ok(d) : p.erro(new Error(d.erro || 'erro no app')); };
   function ponte(acao, dados) {
     return new Promise(function (ok, erro) {
       var id = 'p' + Date.now() + Math.random().toString(36).slice(2, 6);
       pendentes[id] = { ok: ok, erro: erro };
       var pedido = dados || {}; pedido.id = id; pedido.acao = acao;
-      window.painelPonte(JSON.stringify(pedido));
+      window[G.ponte](JSON.stringify(pedido));
       setTimeout(function () { if (pendentes[id]) { delete pendentes[id]; erro(new Error('O app não respondeu a tempo.')); } }, 180000);
     });
   }
@@ -659,8 +666,8 @@
     '.lkerr{min-height:18px;margin-top:10px;font-size:12.5px;color:#ff8a80}.lkbox small{display:block;color:#6f7782;font-size:11.5px;margin-top:10px}' +
     '.lkbox.shake{animation:shake .4s}@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}' +
     '</style>' +
-    '<button class="pilula" id="pilula" title="Abrir o painel">⚙️ Painel Qualidade <small id="pilSt"></small></button>' +'<div class="app" id="app"><div class="barra-t" id="barraT"><b>⚙️ Painel Qualidade<small>v' + VERSAO + '</small></b>' +'<button class="wb" id="bMin" title="Minimizar">—</button><button class="wb" id="bMax" title="Modo janela">❐</button><button class="wb x" id="bFec" title="Fechar o painel">✕</button></div>' +'<div class="corpo"><aside>' +
-      '<div class="logo"><span>⚙️</span><div>Painel Qualidade<small>Automações do WMS</small></div></div>' +
+    '<button class="pilula" id="pilula" title="Abrir o painel">' + ICONE + ' ' + NOME + ' <small id="pilSt"></small></button>' +'<div class="app" id="app"><div class="barra-t" id="barraT"><b>' + ICONE + ' ' + NOME + '<small>v' + VERSAO + '</small></b>' +'<button class="wb" id="bMin" title="Minimizar">—</button><button class="wb" id="bMax" title="Modo janela">❐</button><button class="wb x" id="bFec" title="Fechar o painel">✕</button></div>' +'<div class="corpo"><aside>' +
+      '<div class="logo"><span>' + ICONE + '</span><div>' + NOME + '<small>' + (SUP ? 'Gestão do time de qualidade' : 'Automações do WMS') + '</small></div></div>' +
       '<div class="sec">Automações</div>' +
       '<button class="mi on" data-v="onhand">📦 On-Hand</button>' +
       '<button class="mi" data-v="cub">📏 Cubiscan</button>' +
@@ -671,10 +678,11 @@
       '<button class="mi" data-v="nw">⚖️ Net Weight</button>' +
       '<button class="mi" data-v="prod">📈 Produtividade</button>' +
       '<button class="mi" data-v="ret">↩️ Avaliados Returns</button>' +
+      '<button class="mi" data-v="retme">↩️ Avaliados Returns</button>' +
       '<button class="mi" data-v="aloc">👷 Alocação</button>' +
       '<button class="mi" disabled title="Em breve">🔜 Próxima automação</button>' +
       '<div class="sec">Sistema</div><button class="mi" data-v="config">🛠️ Configurações</button>' +
-      '<div class="rod">v' + VERSAO + (temApp ? (String(window.__painelApp).indexOf('ext-') === 0 ? ' · extensão ✓' : ' · app ✓') : '') + ' · roda com o seu login<button class="voltar" id="fechar">— Minimizar</button><button class="trancar" id="trancar">🔒 Bloquear painel</button></div>' +
+      '<div class="rod">v' + VERSAO + (temApp ? (String(window[G.app]).indexOf('ext-') === 0 ? ' · extensão ✓' : ' · app ✓') : '') + ' · roda com o seu login<button class="voltar" id="fechar">— Minimizar</button><button class="trancar" id="trancar">🔒 Bloquear painel</button></div>' +
     '</aside><main>' +
       '<section class="view on" id="v-onhand"><h1>On-Hand Inventory Map</h1><p class="sub">Baixa do WMS, junta as planilhas, remove as zonas da lista e entrega a planilha pronta.</p>' +
         '<div class="hero"><div class="txt"><h2>📥 Baixar On-Hand agora</h2><p>Um clique: o painel pede a exportação ao WMS, espera ficar pronta, junta tudo e baixa a planilha limpa. Pode levar alguns minutos — dá pra continuar usando o PC.</p>' +
@@ -809,6 +817,22 @@
           '<div class="dica">A % de avaria só vem nesse relatório (coluna <b>Damage Percentage</b>). Com ele, cada Liquidate vira <b>Descarte</b> (avaria acima de 81%) ou <b>Salvados</b>. Exporte com data de criação desde o dia 1 do mês passado até hoje. Sem ele, os Liquidate saem como “Liquidate (sem %)”.</div>' +
           '<div class="dica">📌 Colunas: DATA (data real, dd/mm/aaaa hh:mm:ss) · ORIGEM · BR · SKU · QUANTIDADE · REP · CONDIÇÃO · HANDOVER · SEMANA (ISO = WEEKNUM(data;21)) · % AVARIA · RI · QC TASK · CONFERIR. % Retorno = linhas Retorno ao estoque ÷ todas as linhas.</div></div></div>' +
       '</section>' +
+      '<section class="view" id="v-retme"><h1>Avaliados Returns</h1><p class="sub">Puxa sozinho as <b>suas</b> avaliações de devolução (QC) do dia no WMS. Para ver as de outra pessoa, pesquise pelo e-mail ou login.</p>' +
+        '<div class="card">' +
+          '<div class="prl"><input id="rmBusca" placeholder="🔍 Pesquisar outra pessoa (e-mail ou login)" style="flex:1;min-width:240px"><button class="imp" id="rmIr" style="flex:0 0 auto;width:auto;padding:10px 22px">Pesquisar</button><button class="btn" id="rmEu">👤 Eu</button><button class="btn" id="rmSou" title="Guarda o e-mail da barra como sendo o seu">💾 Sou eu</button></div>' +
+          '<div class="prl">Dia <input type="date" id="rmDia"><button class="btn" data-rmd="0">Hoje</button><button class="btn" data-rmd="1">Ontem</button><label class="ck"><input type="checkbox" id="rmAuto" checked> 🔄 atualizar sozinho a cada 5 min</label></div>' +
+          '<div class="dica" id="rmQuem" style="font-size:13px"></div>' +
+          '<div class="prog" id="rmProg" style="margin-top:10px"><div class="barra" style="background:#f1f2f4"><i id="rmBarra" style="background:#EE4D2D"></i></div><div class="st" id="rmSt" style="color:#374151"></div></div>' +
+          '<div id="rmRes" style="display:none;margin-top:14px">' +
+            '<div class="kpis"><div class="k"><b id="rmK1">—</b><span>Avaliações (QC)</span></div><div class="k"><b id="rmK2">—</b><span>Linhas (SKU × decisão)</span></div><div class="k"><b id="rmK3">—</b><span>% Retorno ao estoque</span></div><div class="k d"><b id="rmK4">—</b><span>Salvados / Descarte</span></div></div>' +
+            '<h4 style="margin-top:14px">Por hora</h4><div class="tbw" id="rmHora"></div>' +
+            '<h4 style="margin-top:14px">📋 Colar na planilha</h4>' +
+            '<div class="prl"><button class="imp" id="rmCopNovas" style="flex:0 0 auto;width:auto;padding:10px 20px">📋 Copiar só as novas</button><button class="btn" id="rmCopTudo">📋 Copiar tudo</button><label class="ck"><input type="checkbox" id="rmCab"> com cabeçalho</label></div>' +
+            '<div class="dica" id="rmCopSt">Clique em copiar, vá na planilha, clique na primeira linha vazia da coluna DATA e aperte <b>Ctrl+V</b>.</div>' +
+            '<div class="tbw" id="rmPrev" style="max-height:320px;margin-top:8px"></div>' +
+          '</div>' +
+        '</div>' +
+      '</section>' +
       '<section class="view" id="v-aloc"><h1>Alocação do meu pessoal</h1><p class="sub">Onde cada pessoa da sua lista está agora no WMS (Staff Allocation), quem está em idle, em break ou já deu scan out — e o idle calculado de cada um no turno.</p>' +
         '<div class="eq"><div class="card">' +
           '<h4><span class="n">1</span>Tempo real</h4>' +
@@ -845,7 +869,7 @@
         '<div style="margin-top:14px;display:flex;gap:8px"><button class="btn l" id="salvar">Salvar</button><button class="btn" id="padrao">Voltar ao padrão</button><span id="msg" class="ok" style="align-self:center;font-size:13px"></span></div>' +
       '</div></section>' +
     '</main></div><div class="alca" id="alca" title="Arraste para mudar o tamanho"></div>' +
-    '<div class="lock" id="lock"><form class="lkbox" id="lkBox" autocomplete="off"><div class="ico">🔒</div><h2>Painel Qualidade</h2><p>Área restrita do time de qualidade.<br>Digite a senha para entrar.</p>' +
+    '<div class="lock" id="lock"><form class="lkbox" id="lkBox" autocomplete="off"><div class="ico">🔒</div><h2>' + NOME + '</h2><p>Área restrita do time de qualidade.<br>Digite a senha para entrar.</p>' +
       '<input type="password" id="lkSenha" placeholder="Senha" autocomplete="off"><button type="submit">Entrar</button><div class="lkerr" id="lkErr"></div><small>Fica liberado por 12 horas neste navegador.</small></form></div>' +
     '</div>';
 
@@ -876,6 +900,11 @@
       raiz.querySelectorAll('.view').forEach(function (v) { v.classList.remove('on'); }); $('v-' + b.dataset.v).classList.add('on');
     };
   });
+  // operação: só Cubiscan, Rack Transfer, Start do turno, Imprimir etiqueta e Avaliados Returns (da pessoa). Gestão: tudo.
+  var VISTAS = SUP ? ['onhand', 'cub', 'rt', 'start', 'rel', 'etq', 'nw', 'prod', 'ret', 'aloc'] : ['cub', 'rt', 'start', 'etq', 'retme'];
+  raiz.querySelectorAll('.mi[data-v]').forEach(function (b) { if (b.dataset.v !== 'config' && VISTAS.indexOf(b.dataset.v) < 0) b.style.display = 'none'; });
+  raiz.querySelector('.mi[data-v="' + VISTAS[0] + '"]').onclick();
+  if (SUP) { var pl0 = $('pilula'); pl0.style.borderLeftColor = '#2563EB'; pl0.style.top = '58%'; }
   
   /* ---------- Janela: maximizado / janela / minimizado, mover e redimensionar ---------- */
   var app = $('app'), pil = $('pilula');
@@ -896,7 +925,9 @@
   }
   function guardarJanela() { cfg.janela = jan; cfg.modo = modo; salvarCfg(); }
   function minimizar() { minimizado = true; aplicar(); }
-  function restaurar() { minimizado = false; aplicar(); }
+  function restaurar() { minimizado = false; aplicar(); try { window.dispatchEvent(new CustomEvent('painelQualidadeAbriu', { detail: ID })); } catch (e) {} }
+  // as duas extensões (operação e gestão) podem estar no mesmo WMS: abrir uma minimiza a outra
+  window.addEventListener('painelQualidadeAbriu', function (e) { if (e.detail !== ID && !minimizado && host.isConnected) minimizar(); });
   $('bMin').onclick = minimizar; $('fechar').onclick = minimizar;
   // Botão minimizado: clique abre o painel; arrastar muda o lugar (fica salvo)
   if (cfg.pil) { pil.style.left = cfg.pil.x + 'px'; pil.style.top = cfg.pil.y + 'px'; pil.style.right = 'auto'; }
@@ -918,7 +949,7 @@
   $('barraT').addEventListener('dblclick', function (e) { if (e.target.tagName !== 'BUTTON') $('bMax').onclick(); });
   $('bFec').onclick = function () {
     if ($('go').disabled && !confirm('Tem uma automação rodando. Fechar mesmo assim?')) return;
-    host.remove(); delete window.__painelQualidade;
+    host.remove(); delete window[G.alt];
   };
   function arrastar(el, aoMover) {
     el.addEventListener('mousedown', function (e) {
@@ -932,16 +963,16 @@
   arrastar($('barraT'), function (i, dx, dy) { jan.x = i.x + dx; jan.y = i.y + dy; });
   arrastar($('alca'), function (i, dx, dy) { jan.w = i.w + dx; jan.h = i.h + dy; });
   window.addEventListener('resize', function () { if (modo === 'janela') aplicar(); });
-  window.__painelQualidade = { alternar: function () { minimizado ? restaurar() : minimizar(); } };
-  if (window.__painelApp) minimizado = true;
+  window[G.alt] = { alternar: function () { minimizado ? restaurar() : minimizar(); } };
+  if (window[G.app]) minimizado = true;
   (function avisoAtualizacao() {   // extensão/app mais antigo que o atual → aviso com link
-    var v = String(window.__painelApp || ''); if (!v) return;
+    var v = String(window[G.app] || ''); if (!v) return;
     var tipo = v.indexOf('ext-') === 0 ? 'ext' : 'app', atual = v.replace(/^ext-/, '');
     function menor(a, b) { a = a.split('.').map(Number); b = b.split('.').map(Number); for (var i = 0; i < 3; i++) { if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) < (b[i] || 0); } return false; }
     if (!menor(atual, ULTIMAS[tipo])) return;
     var d = document.createElement('div');
     d.style.cssText = 'margin:8px 0 0;background:#EE4D2D;color:#fff;border-radius:8px;padding:8px;font-size:12px;line-height:1.4';
-    d.innerHTML = '⚠️ Tem ' + (tipo === 'ext' ? 'atualização da extensão' : 'versão nova do app') + ' (' + ULTIMAS[tipo] + '). <a href="https://dpaixao.site/qualidade" target="_blank" style="color:#fff;font-weight:700">Baixar</a>';
+    d.innerHTML = '⚠️ Tem ' + (tipo === 'ext' ? 'atualização da extensão' : 'versão nova do app') + ' (' + ULTIMAS[tipo] + '). <a href="' + SITE + '" target="_blank" style="color:#fff;font-weight:700">Baixar</a>';
     raiz.querySelector('.rod').appendChild(d);
     $('pilSt').textContent = '· atualização disponível';
   })();
@@ -1152,7 +1183,7 @@
   }
   async function prEnviar(obj) {
     obj.token = cfg.prodTok; obj.quem = prEmailAuto();
-    var corpo = JSON.stringify(obj), app = String(window.__painelApp || '');
+    var corpo = JSON.stringify(obj), app = String(window[G.app] || '');
     if (temApp && /^ext-/.test(app) && !menorV(app.slice(4), '1.1.0')) {   // extensão nova: envia e confirma a resposta
       var r = await ponte('planilha', { url: cfg.prodUrl, corpo: corpo }), j;
       try { j = JSON.parse(r.texto); } catch (e) { throw new Error('A planilha não respondeu como esperado (HTTP ' + r.status + '). Confira o link e se o app foi implantado com "Executar como: eu".'); }
@@ -1260,10 +1291,10 @@
     cfg.prodAuto = !cfg.prodAuto; salvarCfg(); prPintarAuto();
     if (cfg.prodAuto) { prProx = 0; prTique(); } else $('pilSt').textContent = '';
   };
-  function prTique() { if (cfg.prodAuto && !prRodando && Date.now() >= prProx && (location.hostname.indexOf('wms.') === 0 || window.__PAINEL_TESTE__)) { prProx = Date.now() + (cfg.prodMin || 10) * 60000; prCiclo(); } }
+  function prTique() { if (SUP && cfg.prodAuto && !prRodando && Date.now() >= prProx && (location.hostname.indexOf('wms.') === 0 || window.__PAINEL_TESTE__)) { prProx = Date.now() + (cfg.prodMin || 10) * 60000; prCiclo(); } }
   prPintarAuto();
   setInterval(prTique, 30000);
-  if (cfg.prodAuto) setTimeout(prTique, 15000);
+  if (SUP && cfg.prodAuto) setTimeout(prTique, 15000);
 
   /* ===================== AVALIADOS RETURNS (QC de devolução → base RFB) ===================== */
   // Fonte: API do WMS com o login de quem usa. 1) QC tasks do período (data REAL da avaliação)
@@ -1272,7 +1303,8 @@
   var RT = '/api/apps/process/returninbound/';
   var DESCARTE_ACIMA = 81;   // Liquidate com % de avaria acima disso = Descarte; senão Salvados
   var retAvaria = null, retAvariaNome = '', retUltimo = null;
-  function retAviso(t, pct) { $('retProg').classList.add('on'); $('retSt').textContent = t; if (pct != null) $('retBarra').style.width = Math.min(100, pct) + '%'; }
+  var retAvisoAlt = null;
+  function retAviso(t, pct) { if (retAvisoAlt) return retAvisoAlt(t, pct); $('retProg').classList.add('on'); $('retSt').textContent = t; if (pct != null) $('retBarra').style.width = Math.min(100, pct) + '%'; }
   async function retGet(caminho) {
     for (var t = 1; ; t++) {
       try { return await wms('GET', caminho); }
@@ -1326,7 +1358,7 @@
     return { mapa: mapa, linhas: n };
   }
 
-  async function retPuxar(deIso, ateIso, hi, hf) {
+  async function retPuxar(deIso, ateIso, hi, hf, soLogin) {
     hi = hi || '00:00'; hf = hf || '23:59';
     var d0 = diaLocal(deIso), d1 = diaLocal(ateIso);
     if (d1 < d0) throw new Error('A data final é antes da inicial.');
@@ -1350,6 +1382,11 @@
     }
     var lista = Object.keys(tasks).map(function (k) { return tasks[k]; });
     var concluidas = lista.filter(function (x) { return x.task_status === 80; }), abertas = lista.length - concluidas.length;
+    if (soLogin) {
+      concluidas = concluidas.filter(function (x) { return retLg(x.operator || x.created_by) === soLogin; });
+      abertas = lista.filter(function (x) { return x.task_status !== 80 && retLg(x.operator || x.created_by) === soLogin; }).length;
+      if (!concluidas.length) return { linhas: [], tasks: 0, abertas: abertas, ris: 0, falhas: 0 };
+    }
     if (!concluidas.length) throw new Error('Nenhuma avaliação concluída nesse período.');
     // 2) BR de cada RI, de 100 em 100
     var ris = Array.from(new Set(concluidas.map(function (x) { return x.associated_order; }).filter(Boolean))), br = {};
@@ -1605,7 +1642,7 @@
   if (cfg.retHi) { $('retHi').value = cfg.retHi; $('retHf').value = cfg.retHf; }
   $('retAuto').onchange = function () { cfg.retHi = $('retHi').value; cfg.retHf = $('retHf').value; retAutoLigar(this.checked); };
   $('retAutoMin').onchange = function () { if ($('retAuto').checked) retAutoLigar(true); };
-  if (cfg.retAutoOn) { $('retAuto').checked = true; setTimeout(function () { retAutoLigar(true); }, 4000); }
+  if (SUP && cfg.retAutoOn) { $('retAuto').checked = true; setTimeout(function () { retAutoLigar(true); }, 4000); }
 
   $('retGo').onclick = async function () {
     var b = this, de = $('retDe').value, ate = $('retAte').value, hi = $('retHi').value || '00:00', hf = $('retHf').value || '23:59', todoDia = hi === '00:00' && hf === '23:59';
@@ -1623,6 +1660,78 @@
     if (!retUltimo) { var p = retPar, todo = p.hi === '00:00' && p.hf === '23:59'; var tsel = $('retTurno').value; retUltimo = { blob: await retGerar({ linhas: retFiltradas() }, p.de, p.ate), nome: 'Avaliados Returns PE ' + (tsel ? tsel + ' ' : '') + ddmm(p.de) + (p.de !== p.ate ? ' a ' + ddmm(p.ate) : '') + (todo ? '' : ' ' + p.hi.replace(':', 'h') + '-' + p.hf.replace(':', 'h')) + '.xlsx' }; }
     baixarBlob(retUltimo.blob, retUltimo.nome);
   };
+
+  /* ===================== AVALIADOS RETURNS DA PESSOA (operação) ===================== */
+  // quem está logado no WMS: e-mail guardado, ou o que aparece nos dados de login do WMS neste navegador
+  function meuEmailWms() {
+    if (cfg.meuEmail) return cfg.meuEmail;
+    var re = /[a-z0-9._%+-]+@(?:shopee\.com(?:\.br)?|shopeemobile-external\.com|wms-br-bpo\.com)/ig, pts = {};
+    [localStorage, sessionStorage].forEach(function (st) {
+      try { for (var i = 0; i < st.length; i++) { var k = st.key(i); if (/painel/i.test(k)) continue; (String(st.getItem(k) || '').match(re) || []).forEach(function (e) { e = e.toLowerCase(); pts[e] = (pts[e] || 0) + (/user|account|login|profile|info|auth|staff/i.test(k) ? 10 : 1); }); } } catch (e) {}
+    });
+    try { (decodeURIComponent(document.cookie).match(re) || []).forEach(function (e) { e = e.toLowerCase(); pts[e] = (pts[e] || 0) + 5; }); } catch (e) {}
+    return Object.keys(pts).sort(function (a, b) { return pts[b] - pts[a]; })[0] || '';
+  }
+  var rmR = null, rmAlvo = '', rmEhEu = true, rmRodando = false, rmUlt = 0;
+  function rmAviso(t, pct) { $('rmProg').classList.add('on'); $('rmSt').textContent = t; if (pct != null) $('rmBarra').style.width = Math.min(100, pct) + '%'; }
+  function rmQuemTxt() {
+    var lg = retLg(rmAlvo);
+    $('rmQuem').innerHTML = lg ? 'Mostrando: <b>' + escH(rmAlvo) + '</b>' + (rmEhEu ? ' (você)' : ' · <a href="#" id="rmVoltar">voltar para as minhas</a>') : '⚠️ Não consegui descobrir o seu login do WMS. Digite o seu e-mail na barra e clique em <b>💾 Sou eu</b> (só precisa uma vez).';
+    var v = $('rmVoltar'); if (v) v.onclick = function (e) { e.preventDefault(); $('rmEu').onclick(); };
+  }
+  async function rmPuxar() {
+    var lg = retLg(rmAlvo); rmQuemTxt();
+    if (!lg || rmRodando) return;
+    rmRodando = true; retAvisoAlt = rmAviso;
+    var dia = $('rmDia').value || isoDia(new Date());
+    try {
+      var r = await retPuxar(dia, dia, '00:00', '23:59', lg);
+      rmR = r; rmUlt = Date.now(); rmTela();
+      rmAviso('✅ ' + new Date().toLocaleTimeString('pt-BR').slice(0, 5) + ' · ' + fmt(r.tasks) + ' avaliações de ' + lg + ' em ' + dia.split('-').reverse().join('/') + (r.abertas ? ' · ' + r.abertas + ' ainda abertas' : ''), 100);
+    } catch (e) { rmAviso('❌ ' + e.message, 0); }
+    finally { retAvisoAlt = null; rmRodando = false; }
+  }
+  function rmTela() {
+    var r = rmR; if (!r) return;
+    $('rmRes').style.display = 'block';
+    var t = { ret: 0, sd: 0 }, porH = {};
+    r.linhas.forEach(function (l) { if (l.cond === 'Retorno ao estoque') t.ret++; if (/Salvados|Descarte|Liquidate/.test(l.cond)) t.sd++; var h = l.hora.slice(11); porH[h] = porH[h] || { qc: {}, n: 0 }; porH[h].qc[l.qc] = 1; porH[h].n++; });
+    $('rmK1').textContent = fmt(r.tasks); $('rmK2').textContent = fmt(r.linhas.length); $('rmK3').textContent = pctTxt(t.ret, r.linhas.length); $('rmK4').textContent = fmt(t.sd);
+    var hs = Object.keys(porH).sort();
+    $('rmHora').innerHTML = hs.length ? '<table class="tb"><tr><th>Hora</th>' + hs.map(function (h) { return '<th>' + h + 'h</th>'; }).join('') + '<th>Total</th></tr>' +
+      '<tr><td><b>Avaliações</b></td>' + hs.map(function (h) { return '<td class="n">' + Object.keys(porH[h].qc).length + '</td>'; }).join('') + '<td class="n"><b>' + fmt(r.tasks) + '</b></td></tr>' +
+      '<tr><td>Linhas</td>' + hs.map(function (h) { return '<td class="n">' + porH[h].n + '</td>'; }).join('') + '<td class="n"><b>' + fmt(r.linhas.length) + '</b></td></tr></table>' : '<div class="dica">Nenhuma avaliação concluída nesse dia.</div>';
+    var c = retColadas(), novas = r.linhas.filter(function (l) { return !c[retChave(l)]; }).length;
+    $('rmCopNovas').textContent = '📋 Copiar só as novas (' + fmt(novas) + ')';
+    $('rmPrev').innerHTML = r.linhas.length ? '<table class="tb"><tr><th></th><th>DATA</th><th>BR</th><th>SKU</th><th>QTD</th><th>CONDIÇÃO</th></tr>' + r.linhas.slice().reverse().slice(0, 80).map(function (l) {
+      var nova = !c[retChave(l)];
+      return '<tr' + (nova ? '' : ' style="opacity:.5"') + '><td>' + (nova ? '🆕' : '✔️') + '</td><td>' + escH(txtData(dataRecife(l.t))) + '</td><td>' + escH(l.tn) + '</td><td>' + escH(l.sku) + '</td><td class="n">' + escH(l.qtd) + '</td><td>' + escH(l.cond) + '</td></tr>';
+    }).join('') + '</table>' : '';
+  }
+  async function rmCopiar(ls) {
+    if (!ls.length) { $('rmCopSt').innerHTML = 'Nada novo pra copiar — tudo já foi colado. ✅'; return; }
+    var txt = ($('rmCab').checked ? retCab.slice(0, 10).join('\t') + '\n' : '') + ls.map(function (l) { return retLinhaTxt(l, false); }).join('\n');
+    if (!(await retCopiarTxt(txt))) { $('rmCopSt').textContent = '❌ O navegador não deixou copiar. Clique no botão de novo.'; return; }
+    var c = retColadas(), t = Date.now(); ls.forEach(function (l) { c[retChave(l)] = t; }); salvarCfg();
+    $('rmCopSt').innerHTML = '✅ <b>' + fmt(ls.length) + ' linhas copiadas.</b> Vá na planilha, clique na primeira linha vazia da coluna DATA e aperte <b>Ctrl+V</b>.';
+    rmTela();
+  }
+  $('rmCopNovas').onclick = function () { if (!rmR) return; var c = retColadas(); rmCopiar(rmR.linhas.filter(function (l) { return !c[retChave(l)]; })); };
+  $('rmCopTudo').onclick = function () { if (rmR) rmCopiar(rmR.linhas); };
+  $('rmIr').onclick = function () { var v = $('rmBusca').value.trim().toLowerCase(); if (!v) return; rmAlvo = v; rmEhEu = retLg(v) === retLg(meuEmailWms()); rmR = null; $('rmRes').style.display = 'none'; rmPuxar(); };
+  $('rmBusca').addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') $('rmIr').onclick(); });
+  ['keyup', 'keypress'].forEach(function (ev) { $('rmBusca').addEventListener(ev, function (e) { e.stopPropagation(); }); });
+  $('rmEu').onclick = function () { rmAlvo = meuEmailWms(); rmEhEu = true; $('rmBusca').value = ''; rmR = null; $('rmRes').style.display = 'none'; rmPuxar(); };
+  $('rmSou').onclick = function () { var v = $('rmBusca').value.trim().toLowerCase(); if (!v) { $('rmQuem').innerHTML = 'Digite o seu e-mail do WMS na barra e clique em <b>💾 Sou eu</b>.'; return; } cfg.meuEmail = v; salvarCfg(); $('rmEu').onclick(); };
+  $('rmDia').value = isoDia(new Date());
+  $('rmDia').onchange = function () { rmPuxar(); };
+  raiz.querySelectorAll('[data-rmd]').forEach(function (b) { b.onclick = function () { var d = new Date(); d.setDate(d.getDate() - Number(b.dataset.rmd)); $('rmDia').value = isoDia(d); rmPuxar(); }; });
+  $('rmAuto').checked = cfg.rmAuto !== false;
+  $('rmAuto').onchange = function () { cfg.rmAuto = this.checked; salvarCfg(); };
+  rmAlvo = meuEmailWms(); rmQuemTxt();
+  // abre a aba → puxa (se faz mais de 2 min); com ela aberta, atualiza a cada 5 min
+  raiz.querySelector('.mi[data-v="retme"]').addEventListener('click', function () { if (!rmR || Date.now() - rmUlt > 120000) rmPuxar(); });
+  setInterval(function () { if ($('rmAuto').checked && $('v-retme').classList.contains('on') && !$('app').classList.contains('oculto') && Date.now() - rmUlt >= 290000) rmPuxar(); }, 30000);
 
   /* ===================== ALOCAÇÃO (Staff Allocation + Staff Tracking do WMS) ===================== */
   var DS = '/api/v2/apps/dashboard/labor/dsstaff/';
@@ -2160,7 +2269,7 @@
     b.disabled = false;
   };
   alPessTela();
-  if (cfg.alTRon) setTimeout(function () { alLigar(true); }, 3000);
+  if (SUP && cfg.alTRon) setTimeout(function () { alLigar(true); }, 3000);
 
   /* ===================== IMPRIMIR ETIQUETA (Print Tool do WMS, imprimindo pelo Chrome) ===================== */
   // Códigos tirados do próprio WMS (Print Tool). Tipos novos podem ser lidos da tela do Print Tool (botão "Buscar mais").
