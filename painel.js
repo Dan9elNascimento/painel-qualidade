@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '1.31.0';
+  var VERSAO = '1.32.0';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   // Dois modos no mesmo código: operação (extensão "Painel Qualidade") e gestão (extensão "Qualidade Sup", carrega com ?modo=sup)
   var SCR = document.currentScript, SUP = /[?&]modo=sup\b/.test((SCR && SCR.src) || '') || window.__painelForcarSup === true;
@@ -2604,7 +2604,7 @@
     var ps = alPess(); if (!ps.length) throw new Error('Coloque o pessoal da qualidade na lista da direita (👥 Meu pessoal).');
     var z = dia.split('-').map(Number), de = Math.floor(new Date(z[0], z[1] - 1, z[2], 0, 0, 0).getTime() / 1000), ate = Math.min(ateTs, de + 86399);
     if (ate <= de) throw new Error('Esse dia ainda não começou.');
-    var tol = Math.max(1, Number(cfg.qiTol) || 3) * 60, D = { dia: dia, de: de, ate: ate, tol: tol / 60, pessoas: [], ret: null, eos: null, cub: null, erros: {} };
+    var D = { dia: dia, de: de, ate: ate, pessoas: [], ret: null, eos: null, cub: null, erros: {} };
     // 1) pessoas: Staff Tracking + histórico (idle) + atividades
     await emParalelo(ps, 3, async function (p) {
       var o = { nome: alNome(p), lg: alLg(p[0]), email: p[0] };
@@ -2612,12 +2612,12 @@
         var r = await alTracking(p[0], de, ate);
         if (r && !r.erro && !r.vazio && r.sin) {
           o.r = r;
-          var fimP = r.sout && r.sout > r.sin ? Math.min(ate, r.sout) : ate, hist = [];
-          try { hist = (await alGet(DS + 'search_staff_tracking_history?staff_no=' + r.staff_no + '&from_time=' + de + '&to_time=' + ate)).list || []; } catch (e) { if (/Sessão/.test(e.message)) throw e; }
-          var iv = irIntervalos(hist, Math.max(de, r.sin), fimP);
-          o.eventos = iv.filter(function (x) { return x.fim - x.ini > tol; }).length;
-          o.maior = iv.reduce(function (m, x) { return x.fim - x.ini > (m ? m.fim - m.ini : 0) ? x : m; }, null);
+          var fimP = r.sout && r.sout > r.sin ? Math.min(ate, r.sout) : ate;
+          // tempo em cada atividade = Activity Summary do WMS (scan in → scan out ou agora)
           var at = await alResumoAtiv(r.staff_no, r.sin, fimP);
+          o.idleS = 0; o.brkS = 0; o.totS = 0;
+          at.forEach(function (a) { if (/^(scanin|scanout)$/i.test(a.act_name)) return; o.totS += a.use_time; if (/^idle$/i.test(a.act_name)) o.idleS += a.use_time; if (/^breakmeal$/i.test(a.act_name)) o.brkS += a.use_time; });
+          if (!at.length) { o.idleS = r.idle; o.brkS = r.brk; o.totS = r.wh; }
           o.princ = (at.filter(function (a) { return !/^(idle|breakmeal|scanin|scanout)$/i.test(a.act_name); })[0] || {}).act_name || '';
           var hIn = new Date(r.sin * 1000).getHours();
           o.turno = (typeof retMapa !== 'undefined' && retMapa[o.lg]) || (hIn >= 5 && hIn < 12 ? 'T1' : hIn >= 12 && hIn < 21 ? 'T2' : 'T3');
@@ -2657,9 +2657,11 @@
     function hm(sg) { sg = Math.round(sg || 0); return Math.floor(sg / 3600) + 'h' + String(Math.floor(sg % 3600 / 60)).padStart(2, '0'); }
     function mm(sg) { sg = Math.round(sg || 0); return sg >= 3600 ? hm(sg) : Math.floor(sg / 60) + ':' + String(sg % 60).padStart(2, '0'); }
     var ddmm = D.dia.split('-').reverse().slice(0, 2).join('/'), fechado = D.ate >= D.de + 86340, ateTxt = fechado ? '23:59' : hmTxt(D.ate);
-    var pres = D.pessoas.filter(function (p) { return p.r; }), T = { wh: 0, brk: 0, idle: 0, ev: 0 }, maior = null;
-    pres.forEach(function (p) { T.wh += p.r.wh; T.brk += p.r.brk; T.idle += p.r.idle; T.ev += p.eventos || 0; if (p.maior && (!maior || p.maior.fim - p.maior.ini > maior.x.fim - maior.x.ini)) maior = { x: p.maior, nome: p.nome }; });
-    var pT = T.wh - T.brk > 0 ? T.idle / (T.wh - T.brk) : 0;
+    function dur(sg) { sg = Math.round(sg || 0); return sg < 3600 ? Math.round(sg / 60) + ' min' : hm(sg); }
+    function pIdle(p) { var b = p.totS - p.brkS; return b > 0 ? p.idleS / b : 0; }
+    var pres = D.pessoas.filter(function (p) { return p.r; }), T = { tot: 0, brk: 0, idle: 0 }, maisIdle = null, acima = 0;
+    pres.forEach(function (p) { T.tot += p.totS; T.brk += p.brkS; T.idle += p.idleS; if (!maisIdle || p.idleS > maisIdle.idleS) maisIdle = p; if (pIdle(p) > META) acima++; });
+    var pT = T.tot - T.brk > 0 ? T.idle / (T.tot - T.brk) : 0;
     // Returns por pessoa
     var qcP = {}, lin = D.ret ? D.ret.linhas : [], rs = { ret: 0, sd: 0 };
     lin.forEach(function (l) { var k = retLg(l.rep); qcP[k] = qcP[k] || {}; qcP[k][l.qc] = 1; if (l.cond === 'Retorno ao estoque') rs.ret++; if (/Salvados|Descarte|Liquidate/.test(l.cond)) rs.sd++; });
@@ -2694,10 +2696,10 @@
     function falha(x, msg) { tx('Não consegui ler:', x + 18, cy + 80, 'bold 14px ' + F, VERM); var p = corta(msg || 'erro', cw - 40, '12px ' + F); tx(p, x + 18, cy + 102, '12px ' + F, SUAVE); }
     var x = xs4[0], iw = cw - 36;
     tx('IDLE DO TIME', x + 18, cy + 64, 'bold 11px ' + M, SUAVE); tx(pc1(pT), x + 18, cy + 108, 'bold 40px ' + M, pT > META ? VERM : VERDE);
-    tx('aproveitamento ' + pc1(1 - pT) + ' · ' + hm(T.idle) + ' em idle', x + 18, cy + 132, '12px ' + F, SUAVE);
-    tx('EVENTOS > ' + D.tol + ' MIN', x + 18, cy + 172, 'bold 11px ' + M, SUAVE); tx(T.ev, x + 18, cy + 202, 'bold 24px ' + M, T.ev ? VERM : VERDE);
-    tx('MAIOR IDLE', x + iw / 2 + 18, cy + 172, 'bold 11px ' + M, SUAVE);
-    if (maior) { tx(mm(maior.x.fim - maior.x.ini), x + iw / 2 + 18, cy + 202, 'bold 24px ' + M, TXT); tx(corta(maior.nome + ' · ' + hhmm(maior.x.ini), iw / 2, '12px ' + F), x + iw / 2 + 18, cy + 222, '12px ' + F, SUAVE); } else tx('—', x + iw / 2 + 18, cy + 202, 'bold 24px ' + M, SUAVE);
+    tx('aproveitamento ' + pc1(1 - pT) + ' · ' + dur(T.idle) + ' em idle no time', x + 18, cy + 132, '12px ' + F, SUAVE);
+    tx('ACIMA DE 8%', x + 18, cy + 172, 'bold 11px ' + M, SUAVE); tx(acima + ' de ' + pres.length, x + 18, cy + 202, 'bold 24px ' + M, acima ? VERM : VERDE);
+    tx('MAIS TEMPO EM IDLE', x + iw / 2 + 18, cy + 172, 'bold 11px ' + M, SUAVE);
+    if (maisIdle && maisIdle.idleS > 0) { tx(dur(maisIdle.idleS), x + iw / 2 + 18, cy + 202, 'bold 24px ' + M, TXT); tx(corta(maisIdle.nome + ' · ' + pc1(pIdle(maisIdle)), iw / 2, '12px ' + F), x + iw / 2 + 18, cy + 222, '12px ' + F, SUAVE); } else tx('—', x + iw / 2 + 18, cy + 202, 'bold 24px ' + M, SUAVE);
     x = xs4[1];
     if (D.ret) {
       tx('AVALIAÇÕES (QC) NO CD', x + 18, cy + 64, 'bold 11px ' + M, SUAVE); tx(fmt(D.ret.tasks), x + 18, cy + 108, 'bold 40px ' + M, TXT);
@@ -2722,8 +2724,8 @@
     } else falha(x, D.erros.cub);
     // tabela por pessoa
     var ty = cy + ch + 16; rr(PAD, ty, W - 2 * PAD, H - ty - 40, 12, '#fff', BORDA);
-    tx('👥  Por pessoa', PAD + 18, ty + 32, 'bold 17px ' + F, TXT); tx('por turno · % idle = tempo em IDLE ÷ (no CD − break) · QC/h = avaliações ÷ horas trabalhadas', PAD + 150, ty + 32, '12px ' + F, SUAVE);
-    var cols = [['PESSOA', 250, 'l'], ['TURNO', 70], ['SCAN IN', 90], ['SCAN OUT', 100], ['NO CD', 90], ['% IDLE', 110], ['EV.>' + D.tol + 'M', 90], ['MAIOR IDLE', 110], ['RETURNS (QC)', 130], ['QC/H', 90], ['ATIVIDADE PRINCIPAL', 0]];
+    tx('👥  Por pessoa', PAD + 18, ty + 32, 'bold 17px ' + F, TXT); tx('por turno · tempo em idle = Activity Summary do WMS · % idle = idle ÷ (tempo no CD − break) · QC/h = avaliações ÷ horas sem break', PAD + 150, ty + 32, '12px ' + F, SUAVE);
+    var cols = [['PESSOA', 250, 'l'], ['TURNO', 70], ['SCAN IN', 90], ['SCAN OUT', 100], ['NO CD', 90], ['TEMPO EM IDLE', 130], ['% IDLE', 110], ['BREAK', 90], ['RETURNS (QC)', 130], ['QC/H', 90], ['ATIVIDADE PRINCIPAL', 0]];
     var x0 = PAD + 16, hy = ty + 64, xs = [], xa = x0; cols.forEach(function (k) { xs.push(xa); xa += k[1]; }); cols[cols.length - 1][1] = W - PAD - 16 - xs[xs.length - 1];
     c.fillStyle = '#F9FAFB'; c.fillRect(PAD + 1, hy - 19, W - 2 * PAD - 2, 30);
     cols.forEach(function (k, i) { tx(k[0], k[2] ? xs[i] + 4 : xs[i] + k[1] / 2, hy, 'bold 11px ' + M, SUAVE, k[2] ? 'left' : 'center'); });
@@ -2735,13 +2737,13 @@
       tx(corta(p.nome, 240, 'bold 13px ' + F), xs[0] + 4, mid, 'bold 13px ' + F, p.r ? TXT : '#9CA3AF');
       tx(p.turno || '—', xs[1] + cols[1][1] / 2, mid, '13px ' + M, p.r ? TXT : '#9CA3AF', 'center');
       if (!p.r) { tx(p.erro ? '⚠️ ' + corta(p.erro, 600, '13px ' + M) : 'sem scan in até ' + ateTxt, xs[2] + 10, mid, '13px ' + M, '#9CA3AF'); return; }
-      var r = p.r, pi = r.wh - r.brk > 0 ? r.idle / (r.wh - r.brk) : 0, ruim = pi > META, q = qcDe(p.lg), horas = Math.max(0.25, (r.wh - r.brk) / 3600), aberto = !r.sout || r.sout < r.sin;
+      var r = p.r, pi = pIdle(p), ruim = pi > META, q = qcDe(p.lg), horas = Math.max(0.25, (p.totS - p.brkS) / 3600), aberto = !r.sout || r.sout < r.sin;
       tx(hhmm(r.sin), xs[2] + cols[2][1] / 2, mid, '13px ' + M, TXT, 'center');
       tx(aberto ? 'no CD' : hhmm(r.sout), xs[3] + cols[3][1] / 2, mid, '13px ' + M, aberto ? SUAVE : TXT, 'center');
-      tx(hm(r.wh), xs[4] + cols[4][1] / 2, mid, '13px ' + M, TXT, 'center');
-      rr(xs[5] + 14, y + 7, cols[5][1] - 28, LH - 14, 6, ruim ? '#FDE8E8' : '#E7F6EC'); tx(pc1(pi), xs[5] + cols[5][1] / 2, mid, 'bold 13px ' + M, ruim ? VERM : VERDE, 'center');
-      tx(p.eventos || '—', xs[6] + cols[6][1] / 2, mid, (p.eventos ? 'bold ' : '') + '13px ' + M, p.eventos ? VERM : SUAVE, 'center');
-      tx(p.maior ? mm(p.maior.fim - p.maior.ini) : '—', xs[7] + cols[7][1] / 2, mid, '13px ' + M, TXT, 'center');
+      tx(hm(p.totS), xs[4] + cols[4][1] / 2, mid, '13px ' + M, TXT, 'center');
+      tx(p.idleS ? dur(p.idleS) : '0 min', xs[5] + cols[5][1] / 2, mid, 'bold 13px ' + M, ruim ? VERM : TXT, 'center');
+      rr(xs[6] + 14, y + 7, cols[6][1] - 28, LH - 14, 6, ruim ? '#FDE8E8' : '#E7F6EC'); tx(pc1(pi), xs[6] + cols[6][1] / 2, mid, 'bold 13px ' + M, ruim ? VERM : VERDE, 'center');
+      tx(p.brkS ? dur(p.brkS) : '—', xs[7] + cols[7][1] / 2, mid, '13px ' + M, SUAVE, 'center');
       tx(q ? fmt(q) : '—', xs[8] + cols[8][1] / 2, mid, (q ? 'bold ' : '') + '13px ' + M, q ? TXT : SUAVE, 'center');
       tx(q ? (q / horas).toFixed(1).replace('.', ',') : '—', xs[9] + cols[9][1] / 2, mid, '13px ' + M, q ? TXT : SUAVE, 'center');
       tx(corta(p.princ || '—', cols[10][1] - 10, '13px ' + M), xs[10] + cols[10][1] / 2, mid, '13px ' + M, TXT, 'center');
