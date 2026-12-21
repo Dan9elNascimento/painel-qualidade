@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '1.26.0';
+  var VERSAO = '1.27.0';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   // Dois modos no mesmo código: operação (extensão "Painel Qualidade") e gestão (extensão "Qualidade Sup", carrega com ?modo=sup)
   var SCR = document.currentScript, SUP = /[?&]modo=sup\b/.test((SCR && SCR.src) || '') || window.__painelForcarSup === true;
@@ -850,6 +850,11 @@
           '<div id="alIdleRes"></div>' +
           '<h4><span class="n">3</span>Relatório para apresentar</h4>' +
           '<div class="prl"><button class="imp" id="alRel" style="background:#1f2328">📊 Relatório de alocação (todo o meu pessoal)</button></div>' +
+          '<h4><span class="n">4</span>🚨 Alerta de idle no Qualito</h4>' +
+          '<div class="prl"><label class="ck"><input type="checkbox" id="qiOn"> Ligado (funciona junto com o tempo real do item 1)</label> tolerância <input type="number" id="qiTol" min="1" max="60" value="3" style="width:60px"> min</div>' +
+          '<div class="prl"><input id="qiUrl" placeholder="https://qualito.dpaixao.site/idle" style="flex:1;min-width:260px"></div>' +
+          '<div class="prl"><input id="qiTok" type="password" autocomplete="off" placeholder="Token do Qualito" style="flex:1;min-width:200px"><button class="btn l" id="qiSalvar">💾 Salvar</button><button class="btn" id="qiTeste">📨 Enviar teste (só pra você)</button></div>' +
+          '<div class="dica" id="qiSt">Quem da sua lista ficar em IDLE mais que a tolerância é avisado no grupo da qualidade e no privado (uma vez por evento). O token fica guardado só neste navegador.</div>' +
           '<div class="dica" style="margin-top:6px">Usa o mesmo período e horário do item 2, com <b>todo</b> o pessoal da lista (não só Returns). Baixa uma planilha pronta pra apresentar: <b>Dashboard</b> com indicadores e 4 gráficos, Por pessoa, Por dia, Atividades (em que cada um passou o tempo) e Detalhe com scan in / scan out.</div>' +
           '<div class="dica">Idle calculado = tempo em IDLE ÷ (tempo no CD − break), contando <b>só as pessoas nos dias em que fizeram avaliação de Returns (QC)</b> dentro do horário. Meta: idle até 8% (aproveitamento ≥ 92%). Scan in / scan out e alocação vêm do Staff Tracking do WMS.</div>' +
         '</div>' +
@@ -1847,6 +1852,33 @@
     if (/break|meal|lunch|rest/i.test(a)) return { k: 'brk', t: '☕ ' + a };
     return { k: 'trab', t: '🟢 ' + a };
   }
+  // início do IDLE atual (histórico do Staff Tracking): o IDLE mais recente sem outra atividade depois
+  async function alIdleInicio(no, agora) {
+    var d = await alGet(DS + 'search_staff_tracking_history?staff_no=' + no + '&from_time=' + (agora - 8 * 3600) + '&to_time=' + agora);
+    var l = (d.list || []).slice().sort(function (a, b) { return b.ctime - a.ctime; }), i = 0, ini = 0;
+    while (i < l.length && /^idle$/i.test(l[i].act_name)) { ini = l[i].ctime; i++; }
+    return ini ? { ini: ini, ant: l[i] ? l[i].act_name : '' } : null;
+  }
+  function qiTurno(lg) {
+    if (typeof retMapa !== 'undefined' && retMapa[lg]) return retMapa[lg];
+    var d = new Date(), m = d.getHours() * 60 + d.getMinutes();
+    return m >= 360 && m < 732 ? 'T1' : m >= 732 && m <= 1296 ? 'T2' : 'T3';
+  }
+  function qiPronto() {
+    var app = String(window[G.app] || '');
+    if (!(temApp && /^ext-/.test(app) && !menorV(app.slice(4), '1.2.0'))) return 'Atualize a extensão Qualidade Sup (versão 1.2 ou mais nova) em dpaixao.site/qualidadesup.';
+    if (!cfg.qiUrl) return 'Falta o link do Qualito.'; if (!cfg.qiTok) return 'Falta o token do Qualito.';
+    return '';
+  }
+  async function qiEnviar(eventos, teste) {
+    var falta = qiPronto(); if (falta) throw new Error(falta);
+    var tol = Math.max(1, Number(cfg.qiTol) || 3);
+    var r = await ponte('qualito', { url: cfg.qiUrl, token: cfg.qiTok, corpo: JSON.stringify({ whs: 'BRFPE1', enviado_em: Math.floor(Date.now() / 1000), tolerancia_min: tol, teste: !!teste, eventos: eventos }) }), j = null;
+    try { j = JSON.parse(r.texto); } catch (e) {}
+    if (r.status === 401) throw new Error('Token recusado pelo Qualito (401).');
+    if (r.status !== 200 || !j || !j.ok) throw new Error('Qualito respondeu ' + r.status + (j && j.erro ? ': ' + j.erro : ''));
+    return j;
+  }
   async function alAtualizar() {
     if (alRodando) return; alRodando = true;
     try {
@@ -1861,10 +1893,19 @@
         var c = alForaCache[p[0]]; if (c && agora - c.em < 300) return;
         try { alForaCache[p[0]] = { em: agora, r: await alTracking(p[0], agora - 30 * 3600, agora) }; } catch (e) { if (/Sessão/.test(e.message)) throw e; alForaCache[p[0]] = { em: agora, r: { erro: e.message } }; }
       });
+      // quem está em IDLE: desde quando
+      var idles = ps.filter(function (p) { var x = mapa[alLg(p[0])]; return x && x.staff_no && alStatus(x).k === 'idle'; }), ini = {};
+      await emParalelo(idles, 3, async function (p) { var x = mapa[alLg(p[0])]; try { ini[x.staff_no] = await alIdleInicio(x.staff_no, agora); } catch (e) { if (/Sessão/.test(e.message)) throw e; } });
+      var tol = Math.max(1, Number(cfg.qiTol) || 3), alertas = [];
       ps.forEach(function (p) {
         var x = mapa[alLg(p[0])];
         if (x) {
           var st = alStatus(x); cont[st.k]++;
+          var ii = st.k === 'idle' ? ini[x.staff_no] : null;
+          if (ii) {
+            var mins = (agora - ii.ini) / 60; st.t = '🟡 Idle há ' + Math.floor(mins) + ' min' + (mins >= tol ? ' 🚨' : '');
+            if (mins >= tol) alertas.push({ id: x.staff_no + '-' + ii.ini, staff_no: x.staff_no, email: String(x.staff_email || p[0]).toLowerCase(), login: alLg(x.staff_email || p[0]), nome: alNome(p), turno: qiTurno(alLg(p[0])), inicio_idle: ii.ini, minutos: Math.round(mins * 10) / 10, atividade_anterior: ii.ant || x.last_act_name || '' });
+          }
           if (x.staff_no) { cfg.alStaffNo = cfg.alStaffNo || {}; cfg.alStaffNo[p[0].toLowerCase()] = x.staff_no; }
           linhas.push({ o: st.k === 'idle' ? 0 : st.k === 'brk' ? 1 : 2, h: '<tr' + (st.k === 'idle' ? ' style="background:#fff7e6"' : '') + '><td><b>' + escH(alNome(p)) + '</b></td><td>' + escH(st.t) + '</td><td>' + escH(x.operation_name || '') + (x.act_type_name ? ' <small>(' + escH(x.act_type_name) + ')</small>' : '') + '</td><td>' + escH(x.last_act_name || '—') + '</td><td>' + hhmm(x.mtime) + '</td><td>—</td></tr>' });
         } else {
@@ -1880,6 +1921,19 @@
       $('alTab').innerHTML = '<table class="tb"><tr><th>Pessoa</th><th>Agora</th><th>Operação</th><th>Atividade anterior</th><th>Visto às</th><th>Scan out</th></tr>' + linhas.map(function (l) { return l.h; }).join('') +
         '<tr style="background:#f1f2f4"><td><b>Total</b></td><td colspan="5"><b>' + ps.length + ' pessoas</b> · 🟢 ' + cont.trab + ' trabalhando · 🟡 ' + cont.idle + ' idle · ☕ ' + cont.brk + ' break · ⚫ ' + cont.fora + ' fora</td></tr></table>';
       $('alTRSt').innerHTML = (alTRon ? '🔴 Tempo real ligado · ' : '') + 'atualizado às ' + new Date().toLocaleTimeString('pt-BR') + ' · ' + todos.length + ' pessoas com scan in no CD agora';
+      // alerta no Qualito: só eventos novos (cada evento de idle avisa uma vez)
+      if (cfg.qiOn) {
+        var env = cfg.qiEnv || (cfg.qiEnv = {}), lim = agora - 86400;
+        Object.keys(env).forEach(function (k) { if (env[k] < lim) delete env[k]; });
+        var novos = alertas.filter(function (a) { return !env[a.id]; });
+        if (novos.length) {
+          try {
+            var j = await qiEnviar(novos, false);
+            novos.forEach(function (a) { env[a.id] = agora; }); salvarCfg();
+            $('qiSt').innerHTML = '✅ ' + new Date().toLocaleTimeString('pt-BR').slice(0, 5) + ' · avisei ' + novos.map(function (a) { return escH(a.nome) + ' (' + Math.floor(a.minutos) + ' min)'; }).join(', ') + ' · grupo ' + (j.grupo || 0) + ' · privado ' + (j.privado || 0) + (j.falhas && j.falhas.length ? ' · ⚠️ ' + j.falhas.length + ' sem privado' : '');
+          } catch (e) { $('qiSt').textContent = '❌ Alerta não enviado: ' + e.message + ' (tento de novo no próximo ciclo)'; }
+        }
+      }
     } catch (e) { $('alTRSt').textContent = '❌ ' + e.message + (alTRon ? ' (tento de novo no próximo ciclo)' : ''); }
     finally { alRodando = false; }
   }
@@ -2266,6 +2320,29 @@
       baixarBlob(await xlsxRico(R.abas), R.nome);
       alAviso('✅ Relatório baixado: ' + R.resumo.pessoas + ' pessoas · ' + R.resumo.dias + ' dias-pessoa · idle ' + (R.resumo.idle * 100).toFixed(1).replace('.', ',') + '% · ' + (R.resumo.ret * 100).toFixed(1).replace('.', ',') + '% do trabalho em Returns', 100);
     } catch (e) { alAviso('❌ ' + e.message, 0); }
+    b.disabled = false;
+  };
+  // configurações do alerta
+  $('qiOn').checked = !!cfg.qiOn; $('qiTol').value = cfg.qiTol || 3; $('qiUrl').value = cfg.qiUrl || '';
+  if (cfg.qiTok) $('qiTok').placeholder = '•••••• token salvo (deixe vazio para manter)';
+  $('qiSalvar').onclick = function () {
+    var u = $('qiUrl').value.trim();
+    if (u && !/^https:\/\/([a-z0-9-]+\.)*dpaixao\.site\//i.test(u)) { $('qiSt').textContent = '❌ O link tem que ser https://…dpaixao.site/… (ex.: https://qualito.dpaixao.site/idle).'; return; }
+    cfg.qiUrl = u; cfg.qiTol = Math.max(1, Math.min(60, Number($('qiTol').value) || 3)); cfg.qiOn = $('qiOn').checked;
+    if ($('qiTok').value.trim()) cfg.qiTok = $('qiTok').value.trim();
+    $('qiTok').value = ''; if (cfg.qiTok) $('qiTok').placeholder = '•••••• token salvo (deixe vazio para manter)';
+    salvarCfg();
+    var falta = qiPronto();
+    $('qiSt').innerHTML = falta ? '⚠️ Salvo, mas: ' + escH(falta) : '✅ Salvo. ' + (cfg.qiOn ? (alTRon ? 'Alertas ligados.' : 'Ligue o tempo real (item 1) para os alertas rodarem.') : 'Alertas desligados.');
+  };
+  $('qiOn').onchange = function () { $('qiSalvar').onclick(); };
+  $('qiTeste').onclick = async function () {
+    var b = this, eu = String(cfg.meuEmail || prEmailAuto() || '').toLowerCase(), agora = Math.floor(Date.now() / 1000);
+    b.disabled = true; $('qiSt').textContent = 'Enviando teste…';
+    try {
+      var j = await qiEnviar([{ id: 'TESTE-' + agora, staff_no: 'S000000', email: eu, login: alLg(eu), nome: 'Teste do painel', turno: qiTurno(alLg(eu)), inicio_idle: agora - 240, minutos: 4, atividade_anterior: 'Teste' }], true);
+      $('qiSt').innerHTML = '✅ Teste aceito pelo Qualito · privado ' + (j.privado || 0) + (j.falhas && j.falhas.length ? ' · ⚠️ ' + escH(JSON.stringify(j.falhas[0])) : '') + '. Confira o seu privado no SeaTalk.';
+    } catch (e) { $('qiSt').textContent = '❌ ' + e.message; }
     b.disabled = false;
   };
   alPessTela();

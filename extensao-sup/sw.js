@@ -65,6 +65,13 @@ async function enviarPlanilha(url, corpo) {
   return { status: r.status, texto: await r.text() };
 }
 
+// Alerta de idle: manda para o bot Qualito (só no domínio dpaixao.site, com o token no cabeçalho)
+async function enviarQualito(url, corpo, token) {
+  if (!/^https:\/\/([a-z0-9-]+\.)*dpaixao\.site\/[^\s]*$/i.test(String(url || ''))) throw new Error('Link do Qualito inválido (tem que ser https://…dpaixao.site/…).');
+  const r = await fetch(url, { method: 'POST', body: String(corpo || ''), headers: { 'content-type': 'application/json', 'x-qualito-token': String(token || '') }, credentials: 'omit' });
+  return { status: r.status, texto: await r.text() };
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, responder) => {
   (async () => {
     try {
@@ -73,6 +80,7 @@ chrome.runtime.onMessage.addListener((msg, sender, responder) => {
       else if (msg.acao === 'cubiscan') dados = await rodarEmSite(CUB_URL, cubiscanNoQuadro, [msg.whs || 'BRFPE1'], 120);
       else if (msg.acao === 'eosBacklog') dados = await rodarEmSite(EOS_URL, eosNoQuadro, [], 90);
       else if (msg.acao === 'planilha') dados = await enviarPlanilha(msg.url, msg.corpo);
+      else if (msg.acao === 'qualito') dados = await enviarQualito(msg.url, msg.corpo, msg.token);
       else throw new Error('Ação desconhecida: ' + msg.acao);
       responder({ ok: true, dados: dados });
     } catch (e) { responder({ ok: false, erro: String((e && e.message) || e) }); }
