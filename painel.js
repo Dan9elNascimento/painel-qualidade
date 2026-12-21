@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '1.28.0';
+  var VERSAO = '1.29.0';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   // Dois modos no mesmo código: operação (extensão "Painel Qualidade") e gestão (extensão "Qualidade Sup", carrega com ?modo=sup)
   var SCR = document.currentScript, SUP = /[?&]modo=sup\b/.test((SCR && SCR.src) || '') || window.__painelForcarSup === true;
@@ -855,6 +855,10 @@
           '<div class="prl"><input id="qiUrl" placeholder="https://136-248-106-228.sslip.io/idle" style="flex:1;min-width:260px"></div>' +
           '<div class="prl"><input id="qiTok" type="password" autocomplete="off" placeholder="Token do Qualito" style="flex:1;min-width:200px"><button class="btn l" id="qiSalvar">💾 Salvar</button><button class="btn" id="qiTeste">📨 Enviar teste (só pra você)</button></div>' +
           '<div class="dica" id="qiSt">Quem da sua lista ficar em IDLE mais que a tolerância é avisado no grupo da qualidade e no privado (uma vez por evento). O token fica guardado só neste navegador.</div>' +
+          '<h4><span class="n">5</span>🖼️ Fechamento diário de idle (imagem)</h4>' +
+          '<div class="prl">Dia <input type="date" id="irDia"><button class="btn" id="irVer">🖼️ Gerar e baixar a imagem</button><button class="btn l" id="irMandar">📨 Mandar pro grupo agora</button></div>' +
+          '<div class="prl"><label class="ck"><input type="checkbox" id="irAuto"> Mandar sozinho todo dia às 00:00 (o fechamento do dia anterior, pelo Qualito)</label></div>' +
+          '<div class="dica" id="irSt">Imagem no estilo dashboard com o idle do seu pessoal: idle × meta, idle hora a hora, eventos longos e o mapa de calor por pessoa e hora.</div>' +
           '<div class="dica" style="margin-top:6px">Usa o mesmo período e horário do item 2, com <b>todo</b> o pessoal da lista (não só Returns). Baixa uma planilha pronta pra apresentar: <b>Dashboard</b> com indicadores e 4 gráficos, Por pessoa, Por dia, Atividades (em que cada um passou o tempo) e Detalhe com scan in / scan out.</div>' +
           '<div class="dica">Idle calculado = tempo em IDLE ÷ (tempo no CD − break), contando <b>só as pessoas nos dias em que fizeram avaliação de Returns (QC)</b> dentro do horário. Meta: idle até 8% (aproveitamento ≥ 92%). Scan in / scan out e alocação vêm do Staff Tracking do WMS.</div>' +
         '</div>' +
@@ -2346,6 +2350,178 @@
     } catch (e) { $('qiSt').textContent = '❌ ' + e.message; }
     b.disabled = false;
   };
+  // ---------- 🖼️ Relatório diário de idle (imagem estilo dashboard) → Qualito posta no grupo ----------
+  // intervalos de IDLE do dia a partir do histórico: cada IDLE vale até a próxima atividade que não seja IDLE
+  function irIntervalos(lista, de, ate) {
+    var l = (lista || []).slice().sort(function (a, b) { return a.ctime - b.ctime; }), out = [], cur = null;
+    for (var i = 0; i < l.length; i++) {
+      var ev = l[i], idle = /^idle$/i.test(ev.act_name);
+      if (idle && !cur) cur = { ini: Math.max(ev.ctime, de) };
+      if (!idle && cur) { cur.fim = Math.min(ev.ctime, ate); if (cur.fim > cur.ini) out.push(cur); cur = null; }
+    }
+    if (cur) { cur.fim = Math.min(ate, Math.floor(Date.now() / 1000)); if (cur.fim > cur.ini) out.push(cur); }
+    return out;
+  }
+  async function irColetar(dia, aviso) {
+    var ps = alPess(); if (!ps.length) throw new Error('Coloque o seu pessoal na lista da direita.');
+    var z = dia.split('-').map(Number), de = Math.floor(new Date(z[0], z[1] - 1, z[2], 0, 0, 0).getTime() / 1000), ate = Math.min(de + 86399, Math.floor(Date.now() / 1000));
+    if (ate <= de) throw new Error('Esse dia ainda não começou.');
+    var tol = Math.max(1, Number(cfg.qiTol) || 3) * 60, res = [];
+    await emParalelo(ps, 4, async function (p) {
+      var r;
+      try { r = await alTracking(p[0], de, ate); } catch (e) { if (/Sessão/.test(e.message)) throw e; return; }
+      if (!r || r.erro || r.vazio || !r.sin) return;
+      var hist = [];
+      try { hist = (await alGet(DS + 'search_staff_tracking_history?staff_no=' + r.staff_no + '&from_time=' + de + '&to_time=' + ate)).list || []; } catch (e) { if (/Sessão/.test(e.message)) throw e; }
+      var fimP = r.sout && r.sout > r.sin ? Math.min(ate, r.sout) : ate, iv = irIntervalos(hist, Math.max(de, r.sin), fimP), hora = [], pres = []; for (var h = 0; h < 24; h++) { hora.push(0); pres.push(0); }
+      for (var t0 = Math.max(de, r.sin); t0 < fimP;) { var h0 = new Date(t0 * 1000).getHours(), f0 = Math.min(fimP, Math.floor(new Date(t0 * 1000).setMinutes(60, 0, 0) / 1000)); pres[h0] += (f0 - t0) / 60; t0 = f0; }
+      iv.forEach(function (x) { for (var t = x.ini; t < x.fim;) { var hh = new Date(t * 1000).getHours(), fimH = Math.min(x.fim, Math.floor(new Date(t * 1000).setMinutes(60, 0, 0) / 1000)); hora[hh] += (fimH - t) / 60; t = fimH; } });
+      var longos = iv.filter(function (x) { return x.fim - x.ini > tol; }), maior = iv.reduce(function (m, x) { return x.fim - x.ini > (m ? m.fim - m.ini : 0) ? x : m; }, null);
+      var hIn = new Date(r.sin * 1000).getHours(), lg = alLg(p[0]);
+      res.push({ nome: alNome(p), lg: lg, turno: (typeof retMapa !== 'undefined' && retMapa[lg]) || (hIn >= 5 && hIn < 12 ? 'T1' : hIn >= 12 && hIn < 21 ? 'T2' : 'T3'), sin: r.sin, wh: r.wh, brk: r.brk, idle: r.idle, hora: hora, pres: pres, eventos: longos.length, maior: maior });
+    }, function (f, n) { aviso('Lendo o Staff Tracking de ' + dia.split('-').reverse().join('/') + '… ' + f + ' de ' + n, 5 + 85 * f / n); });
+    res.sort(function (a, b) { return b.idle / Math.max(1, b.wh - b.brk) - a.idle / Math.max(1, a.wh - a.brk); });
+    return { dia: dia, ps: ps, res: res, tol: tol / 60 };
+  }
+  function irDesenhar(D) {
+    var W = 1600, PAD = 24, LH = 34, n = D.res.length, H = 64 + 118 + 300 + 70 + Math.max(1, n) * LH + 90;
+    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var c = cv.getContext('2d'), F = 'Inter, "Segoe UI", Roboto, Arial, sans-serif', M = '"JetBrains Mono", Consolas, "Courier New", monospace';
+    var LAR = '#EE4D2D', VERM = '#DC2626', VERDE = '#067647', TXT = '#111827', SUAVE = '#6B7280', BORDA = '#E5E7EB';
+    function rr(x, y, w, h, r, cor, borda) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); if (cor) { c.fillStyle = cor; c.fill(); } if (borda) { c.strokeStyle = borda; c.lineWidth = 1; c.stroke(); } }
+    function tx(t, x, y, fonte, cor, al) { c.font = fonte; c.fillStyle = cor || TXT; c.textAlign = al || 'left'; c.textBaseline = 'alphabetic'; c.fillText(String(t), x, y); }
+    function pc1(v) { return (v * 100).toFixed(1).replace('.', ',') + '%'; }
+    function hm(sg) { sg = Math.round(sg || 0); return Math.floor(sg / 3600) + 'h' + String(Math.floor(sg % 3600 / 60)).padStart(2, '0'); }
+    function mm(sg) { sg = Math.round(sg || 0); return sg >= 3600 ? hm(sg) : Math.floor(sg / 60) + ':' + String(sg % 60).padStart(2, '0'); }
+    var T = { wh: 0, brk: 0, idle: 0, ev: 0, hora: [], pres: [] }; for (var h = 0; h < 24; h++) { T.hora.push(0); T.pres.push(0); }
+    var maior = null;
+    D.res.forEach(function (r) { T.wh += r.wh; T.brk += r.brk; T.idle += r.idle; T.ev += r.eventos; r.hora.forEach(function (m, i) { T.hora[i] += m; T.pres[i] += r.pres[i]; }); if (r.maior && (!maior || r.maior.fim - r.maior.ini > maior.x.fim - maior.x.ini)) maior = { x: r.maior, nome: r.nome }; });
+    var pT = T.wh - T.brk > 0 ? T.idle / (T.wh - T.brk) : 0, META = 0.08, ddmm = D.dia.split('-').reverse().slice(0, 2).join('/');
+    // fundo
+    c.fillStyle = '#F4F5F7'; c.fillRect(0, 0, W, H);
+    // barra preta
+    c.fillStyle = '#0B0B0C'; c.fillRect(0, 0, W, 64);
+    rr(PAD, 16, 32, 32, 7, LAR); tx('Q', PAD + 16, 39, 'bold 18px ' + F, '#fff', 'center');
+    tx('QUALIDADE', PAD + 44, 30, 'bold 13px ' + M, '#fff'); tx('IDLE REPORT', PAD + 44, 48, 'bold 13px ' + M, LAR);
+    tx('Overview de idle', 200, 32, 'bold 22px ' + F, '#fff'); tx('BRFPE1 · pessoal da qualidade · Staff Tracking do WMS', 200, 51, '12px ' + F, '#9CA3AF');
+    var ref = 'Ref ' + ddmm + ' · fechado 23:59';
+    c.font = '12px ' + M; var wr = c.measureText(ref).width + 34; rr(W - PAD - wr, 18, wr, 28, 14, '#111827', '#374151');
+    c.beginPath(); c.arc(W - PAD - wr + 14, 32, 4, 0, 7); c.fillStyle = '#22C55E'; c.fill(); tx(ref, W - PAD - 12, 36, '12px ' + M, '#E5E7EB', 'right');
+    // faixa laranja
+    var gy = 76, gr = c.createLinearGradient(PAD, 0, W - PAD, 0); gr.addColorStop(0, '#E8402A'); gr.addColorStop(1, '#F7754A');
+    rr(PAD, gy, W - 2 * PAD, 96, 14, null); c.fillStyle = gr; c.fill();
+    tx('Fechamento do dia ' + ddmm, PAD + 22, gy + 38, 'bold 24px ' + F, '#fff');
+    var linha = [['Idle do time', pc1(pT), pT > META], ['meta ≤ 8%', '', false], ['aproveitamento', pc1(1 - pT), pT > META], ['eventos > ' + D.tol + ' min', String(T.ev), T.ev > 0]], lx = PAD + 22;
+    linha.forEach(function (it) {
+      tx(it[0], lx, gy + 72, '15px ' + F, 'rgba(255,255,255,.92)'); c.font = '15px ' + F; lx += c.measureText(it[0]).width + 8;
+      if (it[1]) { c.font = 'bold 14px ' + M; var w = c.measureText(it[1]).width + 16; rr(lx, gy + 55, w, 24, 12, it[2] ? '#9F1239' : '#166534'); tx(it[1], lx + w / 2, gy + 72, 'bold 14px ' + M, '#fff', 'center'); lx += w + 16; } else lx += 8;
+    });
+    tx(hm(T.idle), W - PAD - 22, gy + 58, 'bold 46px ' + M, '#fff', 'right');
+    tx('em idle no dia · ' + D.res.length + ' pessoas com scan in', W - PAD - 22, gy + 82, '13px ' + F, 'rgba(255,255,255,.95)', 'right');
+    // cards
+    var cy = gy + 96 + 18, ch = 290, w1 = 390, w3 = 430, w2 = W - 2 * PAD - w1 - w3 - 32, x2 = PAD + w1 + 16, x3 = x2 + w2 + 16;
+    [[PAD, w1, '📈  Idle × Meta', '% do tempo no CD (sem break)'], [x2, w2, '⏱️  Idle hora a hora', 'minutos em idle somando o time · vermelho = hora acima de 8%'], [x3, w3, '🚨  Eventos de idle', 'acima de ' + D.tol + ' min']].forEach(function (k) {
+      rr(k[0], cy, k[1], ch, 12, '#fff', BORDA); tx(k[2], k[0] + 18, cy + 32, 'bold 17px ' + F, TXT); c.font = 'bold 17px ' + F; tx(k[3], k[0] + 26 + c.measureText(k[2]).width, cy + 32, '12px ' + F, SUAVE);
+    });
+    // card 1
+    tx('IDLE DO DIA', PAD + 18, cy + 66, 'bold 11px ' + M, SUAVE); tx(pc1(pT), PAD + 18, cy + 112, 'bold 44px ' + M, pT > META ? VERM : VERDE);
+    var dl = (pT - META) * 100; rr(PAD + 200, cy + 50, 172, 80, 8, pT > META ? '#FDE8E8' : '#E7F6EC');
+    tx('DELTA vs META', PAD + 212, cy + 68, 'bold 11px ' + M, SUAVE); tx((dl > 0 ? '+' : '') + dl.toFixed(1).replace('.', ',') + ' pp', PAD + 212, cy + 110, 'bold 32px ' + M, pT > META ? VERM : VERDE);
+    tx('meta ≤ 8,0% · aproveitamento ' + pc1(1 - pT), PAD + 18, cy + 136, '12px ' + F, SUAVE);
+    tx('HORAS NO CD', PAD + 18, cy + 176, 'bold 11px ' + M, SUAVE); tx(hm(T.wh), PAD + 18, cy + 214, 'bold 30px ' + M, TXT); tx('break ' + hm(T.brk), PAD + 18, cy + 236, '12px ' + F, SUAVE);
+    tx('HORAS EM IDLE', PAD + 200, cy + 176, 'bold 11px ' + M, SUAVE); tx(hm(T.idle), PAD + 200, cy + 214, 'bold 30px ' + M, pT > META ? VERM : TXT); tx(D.res.length + ' pessoas no dia', PAD + 200, cy + 236, '12px ' + F, SUAVE);
+    // card 2: barras por hora
+    var gx = x2 + 48, gw = w2 - 70, gyb = cy + 250, gh = 170, mx = Math.max(10, Math.max.apply(null, T.hora));
+    var passo = mx <= 30 ? 10 : mx <= 60 ? 15 : mx <= 120 ? 30 : 60, top = Math.ceil(mx / passo) * passo;
+    for (var v = 0; v <= top; v += passo) { var yy = gyb - gh * v / top; c.strokeStyle = '#EEF0F3'; c.beginPath(); c.moveTo(gx, yy); c.lineTo(gx + gw, yy); c.stroke(); tx(v, gx - 8, yy + 4, '11px ' + M, SUAVE, 'right'); }
+    var bw = gw / 24;
+    T.hora.forEach(function (m, i) {
+      var bh = gh * m / top, bx = gx + i * bw + bw * 0.15;
+      var acima = T.pres[i] > 0 && m / T.pres[i] > META;
+      if (m > 0) { rr(bx, gyb - bh, bw * 0.7, Math.max(bh, 2), 3, acima ? VERM : LAR); if (m >= 1) tx(Math.round(m), bx + bw * 0.35, gyb - bh - 5, 'bold 11px ' + M, acima ? VERM : '#C2410C', 'center'); }
+      tx(i, gx + i * bw + bw / 2, gyb + 18, '11px ' + M, SUAVE, 'center');
+    });
+    // card 3
+    tx('EVENTOS > ' + D.tol + ' MIN', x3 + 18, cy + 66, 'bold 11px ' + M, SUAVE); tx(T.ev, x3 + 18, cy + 116, 'bold 50px ' + M, T.ev ? VERM : VERDE);
+    var comEv = D.res.filter(function (r) { return r.eventos; }).length;
+    tx(comEv + ' de ' + D.res.length + ' pessoas tiveram idle longo', x3 + 18, cy + 140, '12px ' + F, SUAVE);
+    rr(x3 + 18, cy + 160, w3 - 36, 108, 10, '#FFF4F1', '#F6C8BC');
+    tx('MAIOR IDLE DO DIA', x3 + 32, cy + 184, 'bold 11px ' + M, SUAVE);
+    if (maior) { tx(mm(maior.x.fim - maior.x.ini), x3 + 32, cy + 228, 'bold 34px ' + M, VERM); c.font = 'bold 34px ' + M; var mw = c.measureText(mm(maior.x.fim - maior.x.ini)).width; tx('min', x3 + 38 + mw, cy + 228, '14px ' + F, SUAVE); tx(maior.nome + ' · ' + hhmm(maior.x.ini) + ' → ' + hhmm(maior.x.fim), x3 + 32, cy + 254, '13px ' + F, TXT); }
+    if (maior && maior.x.fim - maior.x.ini >= 3600) { c.fillStyle = '#FFF4F1'; c.fillRect(x3 + 30, cy + 196, w3 - 64, 40); tx(hm(maior.x.fim - maior.x.ini), x3 + 32, cy + 228, 'bold 34px ' + M, VERM); }
+    else tx('Nenhum evento de idle 🎉', x3 + 32, cy + 228, 'bold 18px ' + F, VERDE);
+    // tabela por pessoa
+    var ty = cy + ch + 18; rr(PAD, ty, W - 2 * PAD, H - ty - 50, 12, '#fff', BORDA);
+    tx('👥  Idle por pessoa', PAD + 18, ty + 32, 'bold 17px ' + F, TXT); tx('ordenado pelo % de idle · minutos em idle por hora · verde ≤ 8% · vermelho > 8%', PAD + 200, ty + 32, '12px ' + F, SUAVE);
+    var cols = [['PESSOA', 250], ['TURNO', 62], ['SCAN IN', 78], ['NO CD', 78], ['IDLE', 70], ['% IDLE', 92], ['EV.>' + D.tol + 'M', 82], ['MAIOR', 70]], x0 = PAD + 14, hy = ty + 62;
+    var xs = [], xa = x0; cols.forEach(function (k) { xs.push(xa); xa += k[1]; });
+    var hw = (W - PAD - 14 - xa) / 24;
+    c.fillStyle = '#F9FAFB'; c.fillRect(PAD + 1, hy - 18, W - 2 * PAD - 2, 28);
+    cols.forEach(function (k, i) { tx(k[0], xs[i] + (i ? k[1] / 2 : 4), hy, 'bold 11px ' + M, SUAVE, i ? 'center' : 'left'); });
+    for (h = 0; h < 24; h++) tx(String(h).padStart(2, '0'), xa + h * hw + hw / 2, hy, 'bold 11px ' + M, SUAVE, 'center');
+    if (!n) tx('Ninguém da lista teve scan in nesse dia.', x0 + 4, hy + 36, '14px ' + F, SUAVE);
+    D.res.forEach(function (r, j) {
+      var y = hy + 14 + j * LH, mid = y + LH / 2 + 5, p = r.wh - r.brk > 0 ? r.idle / (r.wh - r.brk) : 0, ruim = p > META;
+      if (j % 2) { c.fillStyle = '#FAFAFB'; c.fillRect(PAD + 1, y, W - 2 * PAD - 2, LH); }
+      c.strokeStyle = '#F1F2F4'; c.beginPath(); c.moveTo(PAD + 1, y + LH); c.lineTo(W - PAD - 1, y + LH); c.stroke();
+      var nm = r.nome; c.font = 'bold 13px ' + F; while (c.measureText(nm).width > 238 && nm.length > 4) nm = nm.slice(0, -2) + '…';
+      tx(nm, xs[0] + 4, mid, 'bold 13px ' + F, TXT);
+      tx(r.turno, xs[1] + cols[1][1] / 2, mid, '13px ' + M, TXT, 'center');
+      tx(hhmm(r.sin), xs[2] + cols[2][1] / 2, mid, '13px ' + M, TXT, 'center');
+      tx(hm(r.wh), xs[3] + cols[3][1] / 2, mid, '13px ' + M, TXT, 'center');
+      tx(hm(r.idle), xs[4] + cols[4][1] / 2, mid, '13px ' + M, TXT, 'center');
+      rr(xs[5] + 8, y + 6, cols[5][1] - 16, LH - 12, 6, ruim ? '#FDE8E8' : '#E7F6EC'); tx(pc1(p), xs[5] + cols[5][1] / 2, mid, 'bold 13px ' + M, ruim ? VERM : VERDE, 'center');
+      tx(r.eventos || '—', xs[6] + cols[6][1] / 2, mid, (r.eventos ? 'bold ' : '') + '13px ' + M, r.eventos ? VERM : SUAVE, 'center');
+      tx(r.maior ? mm(r.maior.fim - r.maior.ini) : '—', xs[7] + cols[7][1] / 2, mid, '13px ' + M, TXT, 'center');
+      r.hora.forEach(function (m, i) {
+        var cx = xa + i * hw + 1.5, cor = m < 0.5 ? '#F3F4F6' : m < 5 ? '#FDE7D6' : m < 15 ? '#F9A27A' : m < 30 ? '#EF5A35' : '#B91C1C';
+        rr(cx, y + 5, hw - 3, LH - 10, 4, cor); if (m >= 0.5) tx(Math.round(m), cx + (hw - 3) / 2, mid, 'bold 11px ' + M, m < 15 ? '#7C2D12' : '#fff', 'center');
+      });
+    });
+    tx('Gerado pelo Qualidade Sup em ' + new Date().toLocaleString('pt-BR').slice(0, 17) + ' · fonte: WMS Staff Tracking · idle = tempo em IDLE ÷ (tempo no CD − break)', PAD, H - 20, '12px ' + F, SUAVE);
+    return { canvas: cv, resumo: { pT: pT, idle: T.idle, ev: T.ev, pessoas: D.res.length, maior: maior ? { nome: maior.nome, seg: maior.x.fim - maior.x.ini } : null } };
+  }
+  function irPng(cv) { return new Promise(function (ok) { cv.toBlob(function (b) { var fr = new FileReader(); fr.onload = function () { ok({ blob: b, b64: String(fr.result).split(',')[1] }); }; fr.readAsDataURL(b); }, 'image/png'); }); }
+  function irOntem() { var d = new Date(); d.setDate(d.getDate() - 1); return isoDia(d); }
+  function irAviso(t, pct) { alAviso(t, pct); $('irSt').textContent = t; }
+  async function irGerar(dia, aviso) { var D = await irColetar(dia, aviso); aviso('Desenhando a imagem…', 95); var R = irDesenhar(D); R.png = await irPng(R.canvas); R.dia = dia; return R; }
+  async function irMandar(R, atraso) {
+    var falta = qiPronto(); if (falta) throw new Error(falta);
+    var ddmm = R.dia.split('-').reverse().slice(0, 2).join('/'), s = R.resumo;
+    var texto = '📊 Fechamento de idle ' + ddmm + ' · idle do time ' + (s.pT * 100).toFixed(1).replace('.', ',') + '% (meta ≤ 8%) · ' + s.ev + ' eventos > ' + (Number(cfg.qiTol) || 3) + ' min' + (s.maior ? ' · maior: ' + s.maior.nome + ' ' + Math.floor(s.maior.seg / 60) + ' min' : '') + (atraso ? ' · (enviado com atraso)' : '');
+    var url = String(cfg.qiUrl).replace(/\/idle\/?$/, '') + '/relatorio';
+    var r = await ponte('qualito', { url: url, token: cfg.qiTok, corpo: JSON.stringify({ tipo: 'relatorio_idle', whs: 'BRFPE1', dia: R.dia, texto: texto, imagem_png_base64: R.png.b64 }) }), j = null;
+    try { j = JSON.parse(r.texto); } catch (e) {}
+    if (r.status === 401) throw new Error('Token recusado pelo Qualito (401).');
+    if (r.status === 404) throw new Error('O Qualito ainda não tem o endereço /relatorio (falta atualizar o bot).');
+    if (r.status !== 200 || !j || !j.ok) throw new Error('Qualito respondeu ' + r.status + (j && j.erro ? ': ' + j.erro : ''));
+    return j;
+  }
+  $('irDia').value = irOntem();
+  $('irAuto').checked = !!cfg.irAuto;
+  $('irAuto').onchange = function () { cfg.irAuto = this.checked; if (this.checked) cfg.irUlt = irOntem(); salvarCfg(); $('irSt').textContent = this.checked ? 'Ligado: a partir desta meia-noite, todo dia às 00:00 manda o dia anterior (se este painel estiver aberto; senão, assim que abrir).' : 'Envio automático desligado.'; };
+  $('irVer').onclick = async function () {
+    var b = this; b.disabled = true;
+    try { var R = await irGerar($('irDia').value || irOntem(), irAviso); baixarBlob(R.png.blob, 'Idle PE ' + R.dia.split('-').reverse().join('-') + '.png'); irAviso('✅ Imagem baixada (' + Math.round(R.png.blob.size / 1024) + ' KB).', 100); }
+    catch (e) { irAviso('❌ ' + e.message, 0); }
+    b.disabled = false;
+  };
+  $('irMandar').onclick = async function () {
+    var b = this; b.disabled = true;
+    try { var R = await irGerar($('irDia').value || irOntem(), irAviso); var j = await irMandar(R, false); irAviso('✅ Enviado pro grupo pelo Qualito (' + Math.round(R.png.blob.size / 1024) + ' KB)' + (j.grupo === 0 ? ' — mas o Qualito disse que não postou no grupo' : '') + '.', 100); }
+    catch (e) { irAviso('❌ ' + e.message, 0); }
+    b.disabled = false;
+  };
+  // automático: a partir das 00:00, manda o dia anterior uma vez (se o PC estava fechado, manda quando abrir)
+  var irRodando = false;
+  setInterval(async function () {
+    if (!SUP || !cfg.irAuto || irRodando) return;
+    var alvo = irOntem(); if (cfg.irUlt === alvo || (cfg.irFalhaEm && Date.now() - cfg.irFalhaEm < 10 * 60000)) return;
+    irRodando = true;
+    try { var R = await irGerar(alvo, function (t) { $('irSt').textContent = '🕛 ' + t; }); await irMandar(R, new Date().getHours() >= 1); cfg.irUlt = alvo; delete cfg.irFalhaEm; salvarCfg(); $('irSt').textContent = '✅ Fechamento de ' + alvo.split('-').reverse().join('/') + ' enviado às ' + new Date().toLocaleTimeString('pt-BR').slice(0, 5) + '.'; }
+    catch (e) { cfg.irFalhaEm = Date.now(); salvarCfg(); $('irSt').textContent = '❌ Fechamento automático não foi: ' + e.message + ' (tento de novo em 10 min)'; }
+    irRodando = false;
+  }, 60000);
   alPessTela();
   if (SUP && cfg.alTRon) setTimeout(function () { alLigar(true); }, 3000);
 
