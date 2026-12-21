@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '1.33.0';
+  var VERSAO = '1.34.0';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   // Dois modos no mesmo código: operação (extensão "Painel Qualidade") e gestão (extensão "Qualidade Sup", carrega com ?modo=sup)
   var SCR = document.currentScript, SUP = /[?&]modo=sup\b/.test((SCR && SCR.src) || '') || window.__painelForcarSup === true;
@@ -2618,7 +2618,8 @@
           o.idleS = 0; o.brkS = 0; o.totS = 0;
           at.forEach(function (a) { if (/^(scanin|scanout)$/i.test(a.act_name)) return; o.totS += a.use_time; if (/^idle$/i.test(a.act_name)) o.idleS += a.use_time; if (/^breakmeal$/i.test(a.act_name)) o.brkS += a.use_time; });
           if (!at.length) { o.idleS = r.idle; o.brkS = r.brk; o.totS = r.wh; }
-          o.princ = (at.filter(function (a) { return !/^(idle|breakmeal|scanin|scanout)$/i.test(a.act_name); })[0] || {}).act_name || '';
+          o.atv = at.filter(function (a) { return !/^(idle|breakmeal|scanin|scanout)$/i.test(a.act_name) && a.use_time >= 60; });
+          o.princ = (o.atv[0] || {}).act_name || '';
           var hIn = new Date(r.sin * 1000).getHours();
           o.turno = (typeof retMapa !== 'undefined' && retMapa[o.lg]) || (hIn >= 5 && hIn < 12 ? 'T1' : hIn >= 12 && hIn < 21 ? 'T2' : 'T3');
         } else if (r && r.erro) o.erro = r.erro;
@@ -2655,7 +2656,7 @@
     return D;
   }
   function qrDesenhar(D) {
-    var W = 1600, PAD = 24, LH = 36, n = D.pessoas.length, H = 64 + 124 + 300 + 80 + Math.max(1, n) * LH + 70;
+    var W = 1600, PAD = 24, LH = 36, n = D.pessoas.filter(function (p) { return p.r; }).length, H = 64 + 124 + 300 + 80 + Math.max(1, n) * LH + 70;
     var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     var c = cv.getContext('2d'), F = 'Inter, "Segoe UI", Roboto, Arial, sans-serif', M = '"JetBrains Mono", Consolas, "Courier New", monospace';
     var LAR = '#EE4D2D', VERM = '#DC2626', VERDE = '#067647', TXT = '#111827', SUAVE = '#6B7280', BORDA = '#E5E7EB', META = 0.08;
@@ -2737,30 +2738,36 @@
     } else falha(x, D.erros.cub);
     // tabela por pessoa
     var ty = cy + ch + 16; rr(PAD, ty, W - 2 * PAD, H - ty - 40, 12, '#fff', BORDA);
-    tx('👥  Por pessoa', PAD + 18, ty + 32, 'bold 17px ' + F, TXT); tx('por turno · tempo em idle = Activity Summary do WMS · % idle = idle ÷ (tempo no CD − break) · QC/h = avaliações ÷ horas sem break', PAD + 150, ty + 32, '12px ' + F, SUAVE);
-    var cols = [['PESSOA', 250, 'l'], ['TURNO', 70], ['SCAN IN', 90], ['SCAN OUT', 100], ['NO CD', 90], ['TEMPO EM IDLE', 130], ['% IDLE', 110], ['BREAK', 90], ['RETURNS (QC)', 120], ['QC/H', 80], ['CUBADOS', 100], ['ATIVIDADE PRINCIPAL', 0]];
+    tx('👥  Por pessoa', PAD + 18, ty + 32, 'bold 17px ' + F, TXT); tx('só quem teve scan in · produção e tempo em cada atividade · idle = Activity Summary do WMS · % idle = idle ÷ (tempo no CD − break)', PAD + 150, ty + 32, '12px ' + F, SUAVE);
+    var cols = [['PESSOA', 220, 'l'], ['TURNO', 60], ['RETURNS (QC)', 110], ['QC/H', 70], ['CUBADOS', 90], ['ATIVIDADES (TEMPO EM CADA)', 470, 'l'], ['SCAN IN', 76], ['SCAN OUT', 80], ['NO CD', 72], ['IDLE', 80], ['% IDLE', 0]];
     var x0 = PAD + 16, hy = ty + 64, xs = [], xa = x0; cols.forEach(function (k) { xs.push(xa); xa += k[1]; }); cols[cols.length - 1][1] = W - PAD - 16 - xs[xs.length - 1];
     c.fillStyle = '#F9FAFB'; c.fillRect(PAD + 1, hy - 19, W - 2 * PAD - 2, 30);
     cols.forEach(function (k, i) { tx(k[0], k[2] ? xs[i] + 4 : xs[i] + k[1] / 2, hy, 'bold 11px ' + M, SUAVE, k[2] ? 'left' : 'center'); });
     var ordT = { T1: 1, T2: 2, T3: 3 };
-    D.pessoas.slice().sort(function (a, b) { return (a.r ? 0 : 1) - (b.r ? 0 : 1) || (ordT[a.turno] || 9) - (ordT[b.turno] || 9) || a.nome.localeCompare(b.nome); }).forEach(function (p, j) {
+    if (!pres.length) tx('Ninguém da lista teve scan in até ' + ateTxt + '.', x0 + 4, hy + 36, '14px ' + F, SUAVE);
+    pres.slice().sort(function (a, b) { return (ordT[a.turno] || 9) - (ordT[b.turno] || 9) || a.nome.localeCompare(b.nome); }).forEach(function (p, j) {
       var y = hy + 14 + j * LH, mid = y + LH / 2 + 5;
       if (j % 2) { c.fillStyle = '#FAFAFB'; c.fillRect(PAD + 1, y, W - 2 * PAD - 2, LH); }
       c.strokeStyle = '#F1F2F4'; c.beginPath(); c.moveTo(PAD + 1, y + LH); c.lineTo(W - PAD - 1, y + LH); c.stroke();
-      tx(corta(p.nome, 240, 'bold 13px ' + F), xs[0] + 4, mid, 'bold 13px ' + F, p.r ? TXT : '#9CA3AF');
-      tx(p.turno || '—', xs[1] + cols[1][1] / 2, mid, '13px ' + M, p.r ? TXT : '#9CA3AF', 'center');
-      if (!p.r) { tx(p.erro ? '⚠️ ' + corta(p.erro, 600, '13px ' + M) : 'sem scan in até ' + ateTxt, xs[2] + 10, mid, '13px ' + M, '#9CA3AF'); return; }
-      var r = p.r, pi = pIdle(p), ruim = pi > META, q = qcDe(p.lg), horas = Math.max(0.25, (p.totS - p.brkS) / 3600), aberto = !r.sout || r.sout < r.sin;
-      tx(hhmm(r.sin), xs[2] + cols[2][1] / 2, mid, '13px ' + M, TXT, 'center');
-      tx(aberto ? 'no CD' : hhmm(r.sout), xs[3] + cols[3][1] / 2, mid, '13px ' + M, aberto ? SUAVE : TXT, 'center');
-      tx(hm(p.totS), xs[4] + cols[4][1] / 2, mid, '13px ' + M, TXT, 'center');
-      tx(p.idleS ? dur(p.idleS) : '0 min', xs[5] + cols[5][1] / 2, mid, 'bold 13px ' + M, ruim ? VERM : TXT, 'center');
-      rr(xs[6] + 14, y + 7, cols[6][1] - 28, LH - 14, 6, ruim ? '#FDE8E8' : '#E7F6EC'); tx(pc1(pi), xs[6] + cols[6][1] / 2, mid, 'bold 13px ' + M, ruim ? VERM : VERDE, 'center');
-      tx(p.brkS ? dur(p.brkS) : '—', xs[7] + cols[7][1] / 2, mid, '13px ' + M, SUAVE, 'center');
-      tx(q ? fmt(q) : '—', xs[8] + cols[8][1] / 2, mid, (q ? 'bold ' : '') + '13px ' + M, q ? TXT : SUAVE, 'center');
-      tx(q ? (q / horas).toFixed(1).replace('.', ',') : '—', xs[9] + cols[9][1] / 2, mid, '13px ' + M, q ? TXT : SUAVE, 'center');
-      var cb = cubDe(p); tx(cb ? fmt(cb) : (D.cub && D.cub.prod ? '—' : '?'), xs[10] + cols[10][1] / 2, mid, (cb ? 'bold ' : '') + '13px ' + M, cb ? TXT : SUAVE, 'center');
-      tx(corta(p.princ || '—', cols[11][1] - 10, '13px ' + M), xs[11] + cols[11][1] / 2, mid, '13px ' + M, TXT, 'center');
+      var r = p.r, pi = pIdle(p), ruim = pi > META, q = qcDe(p.lg), cb = cubDe(p), horas = Math.max(0.25, (p.totS - p.brkS) / 3600), aberto = !r.sout || r.sout < r.sin;
+      tx(corta(p.nome, 210, 'bold 13px ' + F), xs[0] + 4, mid, 'bold 13px ' + F, TXT);
+      tx(p.turno || '—', xs[1] + cols[1][1] / 2, mid, '13px ' + M, TXT, 'center');
+      tx(q ? fmt(q) : '—', xs[2] + cols[2][1] / 2, mid, (q ? 'bold ' : '') + '13px ' + M, q ? TXT : SUAVE, 'center');
+      tx(q ? (q / horas).toFixed(1).replace('.', ',') : '—', xs[3] + cols[3][1] / 2, mid, '13px ' + M, q ? TXT : SUAVE, 'center');
+      tx(cb ? fmt(cb) : (D.cub && D.cub.prod ? '—' : '?'), xs[4] + cols[4][1] / 2, mid, (cb ? 'bold ' : '') + '13px ' + M, cb ? TXT : SUAVE, 'center');
+      // atividades: chips com o tempo em cada uma (Activity Summary)
+      var ax = xs[5] + 4, lim = xs[5] + cols[5][1] - 8;
+      (p.atv || []).slice(0, 4).forEach(function (a) {
+        var t = a.act_name + ' ' + dur(a.use_time); c.font = '12px ' + M; var w = c.measureText(t).width + 14;
+        if (ax + w > lim) return;
+        rr(ax, y + 8, w, LH - 16, 6, '#F3F4F6'); tx(t, ax + 7, mid - 1, '12px ' + M, '#374151'); ax += w + 6;
+      });
+      if (!(p.atv || []).length) tx('—', ax, mid, '13px ' + M, SUAVE);
+      tx(hhmm(r.sin), xs[6] + cols[6][1] / 2, mid, '13px ' + M, TXT, 'center');
+      tx(aberto ? 'no CD' : hhmm(r.sout), xs[7] + cols[7][1] / 2, mid, '13px ' + M, aberto ? SUAVE : TXT, 'center');
+      tx(hm(p.totS), xs[8] + cols[8][1] / 2, mid, '13px ' + M, TXT, 'center');
+      tx(p.idleS ? dur(p.idleS) : '0 min', xs[9] + cols[9][1] / 2, mid, 'bold 13px ' + M, ruim ? VERM : TXT, 'center');
+      rr(xs[10] + 10, y + 7, cols[10][1] - 20, LH - 14, 6, ruim ? '#FDE8E8' : '#E7F6EC'); tx(pc1(pi), xs[10] + cols[10][1] / 2, mid, 'bold 13px ' + M, ruim ? VERM : VERDE, 'center');
     });
     tx('Gerado pelo Qualidade Sup em ' + new Date().toLocaleString('pt-BR').slice(0, 17) + ' · WMS Staff Tracking e QC Tasks · EOS Returns From Buyer (Registro de Tratativas) · Cubiscan BRFPE1' + (D.cub && D.cub.atualizado ? ' (atualizado ' + D.cub.atualizado + ')' : ''), PAD, H - 14, '12px ' + F, SUAVE);
     if (D.cub && !D.cub.prod) tx('Cubados por pessoa: atualize a extensão Qualidade Sup (1.4) em dpaixao.site/qualidadesup', W - PAD, H - 34, 'bold 12px ' + F, VERM, 'right');
