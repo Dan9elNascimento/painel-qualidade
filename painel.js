@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '1.30.0';
+  var VERSAO = '1.31.0';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   // Dois modos no mesmo código: operação (extensão "Painel Qualidade") e gestão (extensão "Qualidade Sup", carrega com ?modo=sup)
   var SCR = document.currentScript, SUP = /[?&]modo=sup\b/.test((SCR && SCR.src) || '') || window.__painelForcarSup === true;
@@ -859,6 +859,10 @@
           '<div class="prl">Dia <input type="date" id="irDia"><button class="btn" id="irVer">🖼️ Gerar e baixar a imagem</button><button class="btn l" id="irMandar">📨 Mandar pro grupo agora</button></div>' +
           '<div class="prl"><label class="ck"><input type="checkbox" id="irAuto"> Mandar sozinho todo dia às 00:00 (o fechamento do dia anterior, pelo Qualito)</label></div>' +
           '<div class="dica" id="irSt">Imagem no estilo dashboard com o idle do seu pessoal: idle × meta, idle hora a hora, eventos longos e o mapa de calor por pessoa e hora.</div>' +
+          '<h4><span class="n">6</span>📋 Relatório diário da Qualidade (imagem)</h4>' +
+          '<div class="prl"><button class="btn" id="qrVer">🖼️ Gerar (00:00 → agora) e baixar</button><button class="btn l" id="qrMandar">📨 Gerar e mandar pro grupo</button></div>' +
+          '<div class="prl"><label class="ck"><input type="checkbox" id="qrAuto"> Mandar sozinho às 00:00 o fechamento do dia anterior</label></div>' +
+          '<div class="dica" id="qrSt">Idle, Returns avaliados (WMS), backlog de Returns (EOS · LHs com saldo &gt; 0), backlog de Cubagem (Cubiscan BRFPE1) e a tabela por pessoa da sua lista.</div>' +
           '<div class="dica" style="margin-top:6px">Usa o mesmo período e horário do item 2, com <b>todo</b> o pessoal da lista (não só Returns). Baixa uma planilha pronta pra apresentar: <b>Dashboard</b> com indicadores e 4 gráficos, Por pessoa, Por dia, Atividades (em que cada um passou o tempo) e Detalhe com scan in / scan out.</div>' +
           '<div class="dica">Idle calculado = tempo em IDLE ÷ (tempo no CD − break), contando <b>só as pessoas nos dias em que fizeram avaliação de Returns (QC)</b> dentro do horário. Meta: idle até 8% (aproveitamento ≥ 92%). Scan in / scan out e alocação vêm do Staff Tracking do WMS.</div>' +
         '</div>' +
@@ -2554,15 +2558,17 @@
     cfg.qiOn = !!c.idle;
     if (!!c.fechamento && !cfg.irAuto && !cfg.irUlt) cfg.irUlt = irOntem();
     cfg.irAuto = !!c.fechamento;
+    if (!!c.relatorio && !cfg.qrAuto && !cfg.qrUlt) cfg.qrUlt = irOntem();
+    cfg.qrAuto = !!c.relatorio;
     if (c.prodTok) cfg.prodTok = c.prodTok;
     cfg.prodAuto = !!c.produtividade && !!cfg.prodTok;
     cfg.ctVersao = c.versao || 0; cfg.ctEm = Date.now(); salvarCfg();
     alPessTela(); retCfgCarregar();
-    $('qiOn').checked = !!cfg.qiOn; $('qiTol').value = cfg.qiTol || 3; $('qiUrl').value = cfg.qiUrl || ''; $('irAuto').checked = !!cfg.irAuto;
+    $('qiOn').checked = !!cfg.qiOn; $('qiTol').value = cfg.qiTol || 3; $('qiUrl').value = cfg.qiUrl || ''; $('irAuto').checked = !!cfg.irAuto; $('qrAuto').checked = !!cfg.qrAuto;
   }
   function ctTela(msg) {
     $('ctOn').checked = !!cfg.ctOn;
-    var liga = [cfg.qiOn ? 'alertas de idle' : '', cfg.irAuto ? 'fechamento 00:00' : '', cfg.prodAuto ? 'produtividade' : ''].filter(Boolean).join(', ');
+    var liga = [cfg.qiOn ? 'alertas de idle' : '', cfg.irAuto ? 'fechamento de idle 00:00' : '', cfg.qrAuto ? 'relatório da Qualidade 00:00' : '', cfg.prodAuto ? 'produtividade' : ''].filter(Boolean).join(', ');
     $('ctSt').innerHTML = (msg ? msg + '<br>' : '') + (cfg.ctOn ? '🟢 Coletando' + (liga ? ': ' + liga : ' (nada ligado na configuração do time)') + (cfg.ctEm ? ' · configuração de ' + new Date(cfg.ctEm).toLocaleString('pt-BR').slice(0, 17) : '') : '⚪ Este painel não está coletando.');
   }
   async function ctLer(silencioso) {
@@ -2573,7 +2579,7 @@
     if (!(await retSouDono())) return;
     try {
       if (!cfg.ctAdmin) throw new Error('falta a chave de admin');
-      await ctPost('/config/salvar', { admin: cfg.ctAdmin, config: { versao: Date.now(), pessoal: cfg.alPessoal || [], retPessoal: cfg.retPessoal || { pessoas: [] }, qiTol: Number(cfg.qiTol) || 3, idle: !!cfg.qiOn, fechamento: !!cfg.irAuto, produtividade: !!cfg.prodAuto, prodTok: cfg.prodTok || '' } });
+      await ctPost('/config/salvar', { admin: cfg.ctAdmin, config: { versao: Date.now(), pessoal: cfg.alPessoal || [], retPessoal: cfg.retPessoal || { pessoas: [] }, qiTol: Number(cfg.qiTol) || 3, idle: !!cfg.qiOn, fechamento: !!cfg.irAuto, relatorio: !!cfg.qrAuto, produtividade: !!cfg.prodAuto, prodTok: cfg.prodTok || '' } });
       cfg.ctEm = Date.now(); salvarCfg(); ctTela('✅ Configuração publicada pro time.');
     } catch (e) { ctTela((silencioso ? '⚠️ Salvo aqui, mas não publiquei pro time: ' : '❌ ') + escH(e.message) + '.'); }
   }
@@ -2592,6 +2598,195 @@
   setInterval(function () { if (SUP && cfg.ctOn) ctLer(true); }, 30 * 60000);
   // coletor: mesmo com o tempo real desligado na tela, confere o idle a cada 60 s para os alertas
   setInterval(function () { if (SUP && cfg.ctOn && cfg.qiOn && !alTRon && alPess().length) alAtualizar(); }, 60000);
+  // ---------- 📋 Relatório diário da Qualidade (00:00 → agora): idle, Returns, backlog EOS, Cubiscan → imagem → Qualito ----------
+  function hmTxt(ts) { var d = new Date(ts * 1000); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  async function qrColetar(dia, ateTs, aviso) {
+    var ps = alPess(); if (!ps.length) throw new Error('Coloque o pessoal da qualidade na lista da direita (👥 Meu pessoal).');
+    var z = dia.split('-').map(Number), de = Math.floor(new Date(z[0], z[1] - 1, z[2], 0, 0, 0).getTime() / 1000), ate = Math.min(ateTs, de + 86399);
+    if (ate <= de) throw new Error('Esse dia ainda não começou.');
+    var tol = Math.max(1, Number(cfg.qiTol) || 3) * 60, D = { dia: dia, de: de, ate: ate, tol: tol / 60, pessoas: [], ret: null, eos: null, cub: null, erros: {} };
+    // 1) pessoas: Staff Tracking + histórico (idle) + atividades
+    await emParalelo(ps, 3, async function (p) {
+      var o = { nome: alNome(p), lg: alLg(p[0]), email: p[0] };
+      try {
+        var r = await alTracking(p[0], de, ate);
+        if (r && !r.erro && !r.vazio && r.sin) {
+          o.r = r;
+          var fimP = r.sout && r.sout > r.sin ? Math.min(ate, r.sout) : ate, hist = [];
+          try { hist = (await alGet(DS + 'search_staff_tracking_history?staff_no=' + r.staff_no + '&from_time=' + de + '&to_time=' + ate)).list || []; } catch (e) { if (/Sessão/.test(e.message)) throw e; }
+          var iv = irIntervalos(hist, Math.max(de, r.sin), fimP);
+          o.eventos = iv.filter(function (x) { return x.fim - x.ini > tol; }).length;
+          o.maior = iv.reduce(function (m, x) { return x.fim - x.ini > (m ? m.fim - m.ini : 0) ? x : m; }, null);
+          var at = await alResumoAtiv(r.staff_no, r.sin, fimP);
+          o.princ = (at.filter(function (a) { return !/^(idle|breakmeal|scanin|scanout)$/i.test(a.act_name); })[0] || {}).act_name || '';
+          var hIn = new Date(r.sin * 1000).getHours();
+          o.turno = (typeof retMapa !== 'undefined' && retMapa[o.lg]) || (hIn >= 5 && hIn < 12 ? 'T1' : hIn >= 12 && hIn < 21 ? 'T2' : 'T3');
+        } else if (r && r.erro) o.erro = r.erro;
+      } catch (e) { if (/Sessão/.test(e.message)) throw e; o.erro = e.message; }
+      if (!o.turno && typeof retMapa !== 'undefined') o.turno = retMapa[o.lg] || '';
+      D.pessoas.push(o);
+    }, function (f, n) { aviso('Pessoal: Staff Tracking ' + f + ' de ' + n + '…', 3 + 40 * f / n); });
+    // 2) Returns avaliados (QC no WMS) de 00:00 até agora
+    try {
+      retAvisoAlt = function (t, pct) { aviso('Returns: ' + t, 45 + 30 * Math.min(100, pct || 0) / 100); };
+      D.ret = await retPuxar(dia, dia, '00:00', ate >= de + 86340 ? '23:59' : hmTxt(ate));
+    } catch (e) { if (/Sessão/.test(e.message)) throw e; D.erros.ret = e.message; }
+    finally { retAvisoAlt = null; }
+    // 3) Backlog de Returns (EOS · Registro de Tratativas): só LHs com saldo > 0
+    aviso('Backlog de Returns: lendo o EOS…', 78);
+    try { var e1 = await ponte('eosBacklog', {}); D.eos = (e1.lhs || []).filter(function (x) { return x.saldo > 0; }).sort(function (a, b) { return b.saldo - a.saldo; }); }
+    catch (e) { D.erros.eos = e.message; }
+    // 4) Cubagem (Cubiscan · BRFPE1): backlog
+    aviso('Cubagem: lendo o Cubiscan…', 88);
+    try {
+      var c1 = await ponte('cubiscan', { whs: 'BRFPE1' }), area = {}, velho = 0, soma = 0;
+      (c1.rows || []).forEach(function (row) { var a = areaDe(String(row[15] || row[16] || '')) || 'Outros'; area[a] = (area[a] || 0) + 1; var ag = Number(String(row[7]).replace(',', '.')) || 0; soma += ag; if (ag > 3) velho++; });
+      D.cub = { total: (c1.rows || []).length, area: area, velho: velho, agingMedio: (c1.rows || []).length ? soma / c1.rows.length : 0, atualizado: c1.lastUpdate || '' };
+    } catch (e) { D.erros.cub = e.message; }
+    return D;
+  }
+  function qrDesenhar(D) {
+    var W = 1600, PAD = 24, LH = 36, n = D.pessoas.length, H = 64 + 124 + 300 + 80 + Math.max(1, n) * LH + 70;
+    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var c = cv.getContext('2d'), F = 'Inter, "Segoe UI", Roboto, Arial, sans-serif', M = '"JetBrains Mono", Consolas, "Courier New", monospace';
+    var LAR = '#EE4D2D', VERM = '#DC2626', VERDE = '#067647', TXT = '#111827', SUAVE = '#6B7280', BORDA = '#E5E7EB', META = 0.08;
+    function rr(x, y, w, h, r, cor, borda) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); if (cor) { c.fillStyle = cor; c.fill(); } if (borda) { c.strokeStyle = borda; c.lineWidth = 1; c.stroke(); } }
+    function tx(t, x, y, fonte, cor, al) { c.font = fonte; c.fillStyle = cor || TXT; c.textAlign = al || 'left'; c.textBaseline = 'alphabetic'; c.fillText(String(t), x, y); }
+    function corta(t, w, fonte) { c.font = fonte; t = String(t); while (c.measureText(t).width > w && t.length > 4) t = t.slice(0, -2) + '…'; return t; }
+    function pc1(v) { return (v * 100).toFixed(1).replace('.', ',') + '%'; }
+    function hm(sg) { sg = Math.round(sg || 0); return Math.floor(sg / 3600) + 'h' + String(Math.floor(sg % 3600 / 60)).padStart(2, '0'); }
+    function mm(sg) { sg = Math.round(sg || 0); return sg >= 3600 ? hm(sg) : Math.floor(sg / 60) + ':' + String(sg % 60).padStart(2, '0'); }
+    var ddmm = D.dia.split('-').reverse().slice(0, 2).join('/'), fechado = D.ate >= D.de + 86340, ateTxt = fechado ? '23:59' : hmTxt(D.ate);
+    var pres = D.pessoas.filter(function (p) { return p.r; }), T = { wh: 0, brk: 0, idle: 0, ev: 0 }, maior = null;
+    pres.forEach(function (p) { T.wh += p.r.wh; T.brk += p.r.brk; T.idle += p.r.idle; T.ev += p.eventos || 0; if (p.maior && (!maior || p.maior.fim - p.maior.ini > maior.x.fim - maior.x.ini)) maior = { x: p.maior, nome: p.nome }; });
+    var pT = T.wh - T.brk > 0 ? T.idle / (T.wh - T.brk) : 0;
+    // Returns por pessoa
+    var qcP = {}, lin = D.ret ? D.ret.linhas : [], rs = { ret: 0, sd: 0 };
+    lin.forEach(function (l) { var k = retLg(l.rep); qcP[k] = qcP[k] || {}; qcP[k][l.qc] = 1; if (l.cond === 'Retorno ao estoque') rs.ret++; if (/Salvados|Descarte|Liquidate/.test(l.cond)) rs.sd++; });
+    var qcDe = function (lg) { return qcP[lg] ? Object.keys(qcP[lg]).length : 0; }, qcTime = D.pessoas.reduce(function (s, p) { return s + qcDe(p.lg); }, 0);
+    var eosSoma = D.eos ? D.eos.reduce(function (s, x) { return s + x.saldo; }, 0) : null;
+    // fundo + barra preta
+    c.fillStyle = '#F4F5F7'; c.fillRect(0, 0, W, H); c.fillStyle = '#0B0B0C'; c.fillRect(0, 0, W, 64);
+    rr(PAD, 16, 32, 32, 7, LAR); tx('Q', PAD + 16, 39, 'bold 18px ' + F, '#fff', 'center');
+    tx('QUALIDADE', PAD + 44, 30, 'bold 13px ' + M, '#fff'); tx('DAILY REPORT', PAD + 44, 48, 'bold 13px ' + M, LAR);
+    tx(fechado ? 'Fechamento do time de Qualidade' : 'Parcial do time de Qualidade', 200, 32, 'bold 22px ' + F, '#fff');
+    tx('BRFPE1 · supervisora Isabel · ' + D.pessoas.length + ' pessoas na lista', 200, 51, '12px ' + F, '#9CA3AF');
+    var ref = 'Ref ' + ddmm + ' · 00:00 → ' + ateTxt + (fechado ? ' · fechado' : ''); c.font = '12px ' + M; var wr = c.measureText(ref).width + 34;
+    rr(W - PAD - wr, 18, wr, 28, 14, '#111827', '#374151'); c.beginPath(); c.arc(W - PAD - wr + 14, 32, 4, 0, 7); c.fillStyle = fechado ? '#22C55E' : '#F59E0B'; c.fill(); tx(ref, W - PAD - 12, 36, '12px ' + M, '#E5E7EB', 'right');
+    // faixa laranja
+    var gy = 76, gr = c.createLinearGradient(PAD, 0, W - PAD, 0); gr.addColorStop(0, '#E8402A'); gr.addColorStop(1, '#F7754A');
+    rr(PAD, gy, W - 2 * PAD, 104, 14, null); c.fillStyle = gr; c.fill();
+    tx((fechado ? 'Resumo do dia ' : 'Resumo de hoje até ' + ateTxt + ' · ') + ddmm, PAD + 22, gy + 40, 'bold 24px ' + F, '#fff');
+    var itens = [['Presentes', pres.length + ' de ' + D.pessoas.length, false], ['Idle', pc1(pT), pT > META], ['Returns avaliados', D.ret ? fmt(D.ret.tasks) : '—', false],
+      ['Backlog Returns', eosSoma == null ? '—' : fmt(eosSoma) + ' · ' + D.eos.length + ' LHs', eosSoma > 0], ['Backlog Cubagem', D.cub ? fmt(D.cub.total) + ' SKUs' : '—', D.cub && D.cub.total > 0]], lx = PAD + 22;
+    itens.forEach(function (it) {
+      tx(it[0], lx, gy + 78, '15px ' + F, 'rgba(255,255,255,.95)'); c.font = '15px ' + F; lx += c.measureText(it[0]).width + 8;
+      c.font = 'bold 14px ' + M; var w = c.measureText(it[1]).width + 16; rr(lx, gy + 61, w, 24, 12, it[2] ? '#9F1239' : '#166534'); tx(it[1], lx + w / 2, gy + 78, 'bold 14px ' + M, '#fff', 'center'); lx += w + 18;
+    });
+    tx(D.ret ? fmt(D.ret.tasks) : '—', W - PAD - 22, gy + 60, 'bold 46px ' + M, '#fff', 'right');
+    tx('avaliações de Returns no CD · ' + fmt(qcTime) + ' do time', W - PAD - 22, gy + 86, '13px ' + F, 'rgba(255,255,255,.95)', 'right');
+    // 4 cards
+    var cy = gy + 104 + 16, ch = 280, cw = (W - 2 * PAD - 48) / 4, xs4 = [0, 1, 2, 3].map(function (i) { return PAD + i * (cw + 16); });
+    [['⏱️  Idle', 'meta ≤ 8%'], ['↩️  Returns avaliados', 'QC no WMS'], ['📦  Backlog de Returns', 'EOS · LHs com saldo > 0'], ['📏  Cubagem', 'Cubiscan · BRFPE1']].forEach(function (k, i) {
+      rr(xs4[i], cy, cw, ch, 12, '#fff', BORDA); tx(k[0], xs4[i] + 18, cy + 32, 'bold 17px ' + F, TXT); c.font = 'bold 17px ' + F; tx(k[1], xs4[i] + 26 + c.measureText(k[0]).width, cy + 32, '12px ' + F, SUAVE);
+    });
+    function lista(x, y, w, linhas) { linhas.forEach(function (l, i) { var yy = y + i * 26; c.strokeStyle = '#F1F2F4'; c.beginPath(); c.moveTo(x, yy + 8); c.lineTo(x + w, yy + 8); c.stroke(); tx(corta(l[0], w - 90, '13px ' + F), x, yy, '13px ' + F, TXT); tx(l[1], x + w, yy, 'bold 13px ' + M, l[2] || TXT, 'right'); }); }
+    function falha(x, msg) { tx('Não consegui ler:', x + 18, cy + 80, 'bold 14px ' + F, VERM); var p = corta(msg || 'erro', cw - 40, '12px ' + F); tx(p, x + 18, cy + 102, '12px ' + F, SUAVE); }
+    var x = xs4[0], iw = cw - 36;
+    tx('IDLE DO TIME', x + 18, cy + 64, 'bold 11px ' + M, SUAVE); tx(pc1(pT), x + 18, cy + 108, 'bold 40px ' + M, pT > META ? VERM : VERDE);
+    tx('aproveitamento ' + pc1(1 - pT) + ' · ' + hm(T.idle) + ' em idle', x + 18, cy + 132, '12px ' + F, SUAVE);
+    tx('EVENTOS > ' + D.tol + ' MIN', x + 18, cy + 172, 'bold 11px ' + M, SUAVE); tx(T.ev, x + 18, cy + 202, 'bold 24px ' + M, T.ev ? VERM : VERDE);
+    tx('MAIOR IDLE', x + iw / 2 + 18, cy + 172, 'bold 11px ' + M, SUAVE);
+    if (maior) { tx(mm(maior.x.fim - maior.x.ini), x + iw / 2 + 18, cy + 202, 'bold 24px ' + M, TXT); tx(corta(maior.nome + ' · ' + hhmm(maior.x.ini), iw / 2, '12px ' + F), x + iw / 2 + 18, cy + 222, '12px ' + F, SUAVE); } else tx('—', x + iw / 2 + 18, cy + 202, 'bold 24px ' + M, SUAVE);
+    x = xs4[1];
+    if (D.ret) {
+      tx('AVALIAÇÕES (QC) NO CD', x + 18, cy + 64, 'bold 11px ' + M, SUAVE); tx(fmt(D.ret.tasks), x + 18, cy + 108, 'bold 40px ' + M, TXT);
+      tx(fmt(lin.length) + ' linhas · ' + pctTxt(rs.ret, lin.length) + ' retorno ao estoque · ' + fmt(rs.sd) + ' salvados/descarte', x + 18, cy + 132, '12px ' + F, SUAVE);
+      var top = D.pessoas.filter(function (p) { return qcDe(p.lg); }).sort(function (a, b) { return qcDe(b.lg) - qcDe(a.lg); }).slice(0, 3).map(function (p) { return [p.nome, fmt(qcDe(p.lg))]; });
+      lista(x + 18, cy + 170, iw, [['Do time da qualidade', fmt(qcTime), LAR]].concat(top));
+    } else falha(x, D.erros.ret);
+    x = xs4[2];
+    if (D.eos) {
+      tx('SALDO EM ABERTO', x + 18, cy + 64, 'bold 11px ' + M, SUAVE); tx(fmt(eosSoma), x + 18, cy + 108, 'bold 40px ' + M, eosSoma ? VERM : VERDE);
+      tx(D.eos.length + ' LHs com saldo · negativas ignoradas', x + 18, cy + 132, '12px ' + F, SUAVE);
+      var l3 = D.eos.slice(0, 3).map(function (e) { return [/^LH/i.test(e.lh) ? e.lh : 'LH ' + e.lh, fmt(e.saldo)]; });
+      if (D.eos.length > 3) l3.push(['+ ' + (D.eos.length - 3) + ' LHs', fmt(D.eos.slice(3).reduce(function (s, e) { return s + e.saldo; }, 0))]);
+      if (!l3.length) l3 = [['Nenhuma LH com saldo 🎉', '0', VERDE]];
+      lista(x + 18, cy + 170, iw, l3);
+    } else falha(x, D.erros.eos);
+    x = xs4[3];
+    if (D.cub) {
+      tx('BACKLOG (SKUs)', x + 18, cy + 64, 'bold 11px ' + M, SUAVE); tx(fmt(D.cub.total), x + 18, cy + 108, 'bold 40px ' + M, D.cub.total ? VERM : VERDE);
+      tx('aging médio ' + D.cub.agingMedio.toFixed(1).replace('.', ',') + ' dias · ' + fmt(D.cub.velho) + ' com mais de 3 dias', x + 18, cy + 132, '12px ' + F, SUAVE);
+      lista(x + 18, cy + 170, iw, Object.keys(D.cub.area).sort(function (a, b) { return D.cub.area[b] - D.cub.area[a]; }).slice(0, 4).map(function (a) { return [a, fmt(D.cub.area[a])]; }));
+    } else falha(x, D.erros.cub);
+    // tabela por pessoa
+    var ty = cy + ch + 16; rr(PAD, ty, W - 2 * PAD, H - ty - 40, 12, '#fff', BORDA);
+    tx('👥  Por pessoa', PAD + 18, ty + 32, 'bold 17px ' + F, TXT); tx('por turno · % idle = tempo em IDLE ÷ (no CD − break) · QC/h = avaliações ÷ horas trabalhadas', PAD + 150, ty + 32, '12px ' + F, SUAVE);
+    var cols = [['PESSOA', 250, 'l'], ['TURNO', 70], ['SCAN IN', 90], ['SCAN OUT', 100], ['NO CD', 90], ['% IDLE', 110], ['EV.>' + D.tol + 'M', 90], ['MAIOR IDLE', 110], ['RETURNS (QC)', 130], ['QC/H', 90], ['ATIVIDADE PRINCIPAL', 0]];
+    var x0 = PAD + 16, hy = ty + 64, xs = [], xa = x0; cols.forEach(function (k) { xs.push(xa); xa += k[1]; }); cols[cols.length - 1][1] = W - PAD - 16 - xs[xs.length - 1];
+    c.fillStyle = '#F9FAFB'; c.fillRect(PAD + 1, hy - 19, W - 2 * PAD - 2, 30);
+    cols.forEach(function (k, i) { tx(k[0], k[2] ? xs[i] + 4 : xs[i] + k[1] / 2, hy, 'bold 11px ' + M, SUAVE, k[2] ? 'left' : 'center'); });
+    var ordT = { T1: 1, T2: 2, T3: 3 };
+    D.pessoas.slice().sort(function (a, b) { return (a.r ? 0 : 1) - (b.r ? 0 : 1) || (ordT[a.turno] || 9) - (ordT[b.turno] || 9) || a.nome.localeCompare(b.nome); }).forEach(function (p, j) {
+      var y = hy + 14 + j * LH, mid = y + LH / 2 + 5;
+      if (j % 2) { c.fillStyle = '#FAFAFB'; c.fillRect(PAD + 1, y, W - 2 * PAD - 2, LH); }
+      c.strokeStyle = '#F1F2F4'; c.beginPath(); c.moveTo(PAD + 1, y + LH); c.lineTo(W - PAD - 1, y + LH); c.stroke();
+      tx(corta(p.nome, 240, 'bold 13px ' + F), xs[0] + 4, mid, 'bold 13px ' + F, p.r ? TXT : '#9CA3AF');
+      tx(p.turno || '—', xs[1] + cols[1][1] / 2, mid, '13px ' + M, p.r ? TXT : '#9CA3AF', 'center');
+      if (!p.r) { tx(p.erro ? '⚠️ ' + corta(p.erro, 600, '13px ' + M) : 'sem scan in até ' + ateTxt, xs[2] + 10, mid, '13px ' + M, '#9CA3AF'); return; }
+      var r = p.r, pi = r.wh - r.brk > 0 ? r.idle / (r.wh - r.brk) : 0, ruim = pi > META, q = qcDe(p.lg), horas = Math.max(0.25, (r.wh - r.brk) / 3600), aberto = !r.sout || r.sout < r.sin;
+      tx(hhmm(r.sin), xs[2] + cols[2][1] / 2, mid, '13px ' + M, TXT, 'center');
+      tx(aberto ? 'no CD' : hhmm(r.sout), xs[3] + cols[3][1] / 2, mid, '13px ' + M, aberto ? SUAVE : TXT, 'center');
+      tx(hm(r.wh), xs[4] + cols[4][1] / 2, mid, '13px ' + M, TXT, 'center');
+      rr(xs[5] + 14, y + 7, cols[5][1] - 28, LH - 14, 6, ruim ? '#FDE8E8' : '#E7F6EC'); tx(pc1(pi), xs[5] + cols[5][1] / 2, mid, 'bold 13px ' + M, ruim ? VERM : VERDE, 'center');
+      tx(p.eventos || '—', xs[6] + cols[6][1] / 2, mid, (p.eventos ? 'bold ' : '') + '13px ' + M, p.eventos ? VERM : SUAVE, 'center');
+      tx(p.maior ? mm(p.maior.fim - p.maior.ini) : '—', xs[7] + cols[7][1] / 2, mid, '13px ' + M, TXT, 'center');
+      tx(q ? fmt(q) : '—', xs[8] + cols[8][1] / 2, mid, (q ? 'bold ' : '') + '13px ' + M, q ? TXT : SUAVE, 'center');
+      tx(q ? (q / horas).toFixed(1).replace('.', ',') : '—', xs[9] + cols[9][1] / 2, mid, '13px ' + M, q ? TXT : SUAVE, 'center');
+      tx(corta(p.princ || '—', cols[10][1] - 10, '13px ' + M), xs[10] + cols[10][1] / 2, mid, '13px ' + M, TXT, 'center');
+    });
+    tx('Gerado pelo Qualidade Sup em ' + new Date().toLocaleString('pt-BR').slice(0, 17) + ' · WMS Staff Tracking e QC Tasks · EOS Returns From Buyer (Registro de Tratativas) · Cubiscan BRFPE1' + (D.cub && D.cub.atualizado ? ' (atualizado ' + D.cub.atualizado + ')' : ''), PAD, H - 14, '12px ' + F, SUAVE);
+    return { canvas: cv, resumo: { pres: pres.length, total: D.pessoas.length, pT: pT, qc: D.ret ? D.ret.tasks : null, qcTime: qcTime, eos: eosSoma, lhs: D.eos ? D.eos.length : 0, cub: D.cub ? D.cub.total : null, ateTxt: ateTxt, fechado: fechado } };
+  }
+  async function qrGerar(dia, ateTs, aviso) { var D = await qrColetar(dia, ateTs, aviso); aviso('Desenhando a imagem…', 96); var R = qrDesenhar(D); R.png = await irPng(R.canvas); R.dia = dia; return R; }
+  async function qrMandar(R) {
+    var falta = qiPronto(); if (falta) throw new Error(falta);
+    var s = R.resumo, ddmm = R.dia.split('-').reverse().slice(0, 2).join('/');
+    var texto = '📋 ' + (s.fechado ? 'Fechamento' : 'Parcial') + ' da Qualidade ' + ddmm + (s.fechado ? '' : ' até ' + s.ateTxt) + ' · presentes ' + s.pres + '/' + s.total + ' · idle ' + (s.pT * 100).toFixed(1).replace('.', ',') + '%' +
+      (s.qc != null ? ' · Returns ' + s.qc + ' (' + s.qcTime + ' do time)' : '') + (s.eos != null ? ' · backlog Returns ' + s.eos + ' em ' + s.lhs + ' LHs' : '') + (s.cub != null ? ' · backlog cubagem ' + s.cub + ' SKUs' : '');
+    var url = String(cfg.qiUrl).replace(/\/idle\/?$/, '') + '/relatorio';
+    var r = await ponte('qualito', { url: url, token: cfg.qiTok, corpo: JSON.stringify({ tipo: 'relatorio_qualidade', whs: 'BRFPE1', dia: R.dia, chave: 'qualidade|' + R.dia + '|' + (s.fechado ? 'fechamento' : s.ateTxt), texto: texto, imagem_png_base64: R.png.b64 }) }), j = null;
+    try { j = JSON.parse(r.texto); } catch (e) {}
+    if (r.status === 401) throw new Error('Token recusado pelo Qualito (401).');
+    if (r.status === 404) throw new Error('O Qualito ainda não tem o endereço /relatorio (falta atualizar o bot).');
+    if (r.status !== 200 || !j || !j.ok) throw new Error('Qualito respondeu ' + r.status + (j && j.erro ? ': ' + j.erro : ''));
+    return j;
+  }
+  function qrAviso(t, pct) { alAviso(t, pct); $('qrSt').textContent = t; }
+  $('qrVer').onclick = async function () {
+    var b = this; b.disabled = true;
+    try { var R = await qrGerar(isoDia(new Date()), Math.floor(Date.now() / 1000), qrAviso); baixarBlob(R.png.blob, 'Qualidade PE ' + R.dia.split('-').reverse().join('-') + ' ate ' + R.resumo.ateTxt.replace(':', 'h') + '.png'); qrAviso('✅ Imagem baixada (00:00 → ' + R.resumo.ateTxt + ').', 100); }
+    catch (e) { qrAviso('❌ ' + e.message, 0); }
+    b.disabled = false;
+  };
+  $('qrMandar').onclick = async function () {
+    var b = this; b.disabled = true;
+    try { var R = await qrGerar(isoDia(new Date()), Math.floor(Date.now() / 1000), qrAviso); var j = await qrMandar(R); qrAviso('✅ Enviado pro grupo pelo Qualito (00:00 → ' + R.resumo.ateTxt + ')' + (j.repetido ? ' — o Qualito disse que já tinha postado esse' : '') + '.', 100); }
+    catch (e) { qrAviso('❌ ' + e.message, 0); }
+    b.disabled = false;
+  };
+  $('qrAuto').checked = !!cfg.qrAuto;
+  $('qrAuto').onchange = function () { cfg.qrAuto = this.checked; if (this.checked) cfg.qrUlt = irOntem(); salvarCfg(); $('qrSt').textContent = this.checked ? 'Ligado: a partir desta meia-noite, às 00:00 manda o fechamento do dia anterior (00:00 → 23:59).' : 'Envio automático desligado.'; };
+  var qrRodando = false;
+  setInterval(async function () {
+    if (!SUP || !cfg.qrAuto || qrRodando) return;
+    var alvo = irOntem(); if (cfg.qrUlt === alvo || (cfg.qrFalhaEm && Date.now() - cfg.qrFalhaEm < 10 * 60000)) return;
+    qrRodando = true;
+    try { var z = alvo.split('-').map(Number), fim = Math.floor(new Date(z[0], z[1] - 1, z[2], 23, 59, 59).getTime() / 1000); var R = await qrGerar(alvo, fim, function (t) { $('qrSt').textContent = '🕛 ' + t; }); await qrMandar(R); cfg.qrUlt = alvo; delete cfg.qrFalhaEm; salvarCfg(); $('qrSt').textContent = '✅ Fechamento da Qualidade de ' + alvo.split('-').reverse().join('/') + ' enviado às ' + new Date().toLocaleTimeString('pt-BR').slice(0, 5) + '.'; }
+    catch (e) { cfg.qrFalhaEm = Date.now(); salvarCfg(); $('qrSt').textContent = '❌ Fechamento automático não foi: ' + e.message + ' (tento de novo em 10 min)'; }
+    qrRodando = false;
+  }, 60000);
   alPessTela();
   if (SUP && cfg.alTRon) setTimeout(function () { alLigar(true); }, 3000);
 
