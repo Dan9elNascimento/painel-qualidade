@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '1.40.1';
+  var VERSAO = '2.0.0';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   // Dois modos no mesmo código: operação (extensão "Painel Qualidade") e gestão (extensão "Qualidade Sup", carrega com ?modo=sup)
   var SCR = document.currentScript, SUP = /[?&]modo=sup\b/.test((SCR && SCR.src) || '') || window.__painelForcarSup === true;
@@ -10,6 +10,7 @@
               : { raiz: 'painel-qualidade-raiz', alt: '__painelQualidade', ponte: 'painelPonte', resp: '__painelResposta', app: '__painelApp', chave: 'painelQualidade_cfg' };
   var NOME = SUP ? 'Qualidade Sup' : 'Painel Qualidade', ICONE = SUP ? '📊' : '⚙️', SITE = SUP ? 'https://dpaixao.site/qualidadesup' : 'https://dpaixao.site/qualidade';
   var ID = G.raiz;
+  var LOGO_MARCA = 'data:image/png;base64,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';
   var ZONAS_PADRAO = ['AV', 'D', 'DEM', 'EXZO', 'MI', 'MO', 'OS', 'RO', 'TS', 'RTS'];
 
   var antigo = document.getElementById(ID);
@@ -665,36 +666,170 @@
     '.lkbox button{margin-top:12px;width:100%;border:0;border-radius:14px;padding:14px;font-size:15px;font-weight:700;color:#fff;cursor:pointer;background:linear-gradient(120deg,#EE4D2D,#ff7a45);box-shadow:0 12px 28px rgba(238,77,45,.4);transition:transform .15s}.lkbox button:hover{transform:translateY(-1px)}' +
     '.lkerr{min-height:18px;margin-top:10px;font-size:12.5px;color:#ff8a80}.lkbox small{display:block;color:#6f7782;font-size:11.5px;margin-top:10px}' +
     '.lkbox.shake{animation:shake .4s}@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}' +
+    ':host{--lar:#EE4D2D;--lar2:#FF6A3D;--graf:#171923;--fundo:#F5F6F8;--txt:#101828;--suave:#667085;--borda:#E7E9EE}' +
+    '*{font-family:"Inter","Segoe UI Variable Text","Segoe UI",Roboto,Arial,sans-serif}' +
+    '.app{background:var(--fundo)}' +
+    '.barra-t{background:#101218}' +
+    'aside{width:236px;padding:0;background:var(--graf);border-right:0;position:relative;overflow:hidden;gap:0}' +
+    '.app.janela aside{width:210px}' +
+    '.sb-top{background:linear-gradient(160deg,#EE4D2D 0%,#FF6A3D 100%);padding:18px 16px 26px;display:flex;flex-direction:column;align-items:center;gap:6px;border-radius:0 0 26px 0;position:relative}' +
+    '.sb-top::after{content:"";position:absolute;right:-30px;bottom:-30px;width:90px;height:90px;border-radius:50%;background:rgba(255,255,255,.1)}' +
+    '.sb-logo{width:58px;height:auto;filter:drop-shadow(0 4px 8px rgba(120,30,0,.25))}' +
+    '.sb-nome{color:#fff;font-weight:800;font-size:15px;text-align:center;line-height:1.2}' +
+    '.sb-nome small{display:block;font-weight:500;font-size:11px;opacity:.9;margin-top:2px}' +
+    '.sb-nav{flex:1;overflow:auto;padding:10px 12px}' +
+    '.sb-nav::-webkit-scrollbar{width:6px}.sb-nav::-webkit-scrollbar-thumb{background:#2b2f3b;border-radius:6px}' +
+    '.sec{font-size:10.5px;letter-spacing:.12em;color:#7c8394;padding:14px 10px 6px;font-weight:700;text-transform:uppercase}' +
+    '.mi{display:flex;gap:11px;align-items:center;padding:9px 12px;border-radius:10px;color:#c8ccd6;font-size:13.5px;font-weight:500;transition:background .15s,color .15s}' +
+    '.mi svg{width:18px;height:18px;flex:none;opacity:.9}' +
+    '.mi:hover{background:rgba(255,255,255,.06);color:#fff;transform:none}' +
+    '.mi.on{background:linear-gradient(90deg,#EE4D2D,#FF6A3D);color:#fff;font-weight:700;box-shadow:0 6px 16px rgba(238,77,45,.35)}' +
+    '.mi.on::before{display:none}' +
+    '.mi .tag-n{margin-left:auto;font-size:10px;background:rgba(255,255,255,.14);border-radius:999px;padding:1px 7px}' +
+    '.rod{margin:0;padding:12px 14px 14px;border-top:1px solid rgba(255,255,255,.06);color:#8a91a1;font-size:11px}' +
+    '.rod-v{background:rgba(255,255,255,.05);border-radius:9px;padding:8px 10px;text-align:center;line-height:1.4;margin-bottom:8px}' +
+    '.voltar,.trancar{border-radius:10px}' +
+    'main{padding:0 28px 84px;position:relative}' +
+    '.topo{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:16px;padding:16px 0 14px;margin-bottom:6px;background:linear-gradient(var(--fundo) 80%,rgba(245,246,248,0))}' +
+    '.topo-t{border-left:4px solid var(--lar);padding-left:12px}' +
+    '.topo-t b{display:block;font-size:20px;font-weight:800;color:var(--txt);letter-spacing:-.01em}' +
+    '.topo-t span{font-size:12.5px;color:var(--suave)}' +
+    '.topo-d{margin-left:auto;display:flex;align-items:center;gap:10px}' +
+    '.st-on{display:flex;align-items:center;gap:7px;background:#fff;border:1px solid var(--borda);border-radius:999px;padding:6px 12px;font-size:12px;color:var(--suave)}' +
+    '.st-on i{width:8px;height:8px;border-radius:50%;background:#98A2B3}' +
+    '.st-on.ok i{background:#12B76A;box-shadow:0 0 0 3px rgba(18,183,106,.18);animation:pulsaV 2s infinite}.st-on.ok b{color:#067647}' +
+    '.st-on.er i{background:#F04438}.st-on.er b{color:#B42318}' +
+    '@keyframes pulsaV{50%{box-shadow:0 0 0 6px rgba(18,183,106,0)}}' +
+    '.chip-v{font-size:11.5px;font-weight:700;color:var(--suave);background:#fff;border:1px solid var(--borda);border-radius:999px;padding:6px 10px}' +
+    '.avt{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#1f2433,#3a4152);color:#fff;font-weight:800;font-size:13px;display:grid;place-items:center;letter-spacing:.02em}' +
+    '.vh{display:flex;align-items:center;gap:14px;margin:6px 0 18px}' +
+    '.vh-ico{width:46px;height:46px;border-radius:14px;background:#FFF1EC;color:var(--lar);display:grid;place-items:center;flex:none}' +
+    '.vh-ico svg{width:26px;height:26px}' +
+    '.vh h1{font-size:23px;margin:0 0 2px;font-weight:800;letter-spacing:-.02em}' +
+    '.vh .sub{margin:0;font-size:13.5px}' +
+    '.hero{position:relative;overflow:hidden;border-radius:18px;padding:22px 26px;background:linear-gradient(110deg,#EE4D2D 0%,#FF6A3D 100%);box-shadow:0 12px 30px rgba(238,77,45,.25)}' +
+    '.hero::after{content:"";position:absolute;right:210px;top:50%;width:120px;height:126px;margin-top:-58px;opacity:.16;pointer-events:none;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 80 84\'%3E%3Cpath d=\'M26 26c0-9 6-16 14-16s14 7 14 16\' fill=\'none\' stroke=\'%23fff\' stroke-width=\'6\' stroke-linecap=\'round\'/%3E%3Cpath d=\'M10 26h60l-5 50a6 6 0 0 1-6 5H21a6 6 0 0 1-6-5Z\' fill=\'%23fff\'/%3E%3C/svg%3E");transform:rotate(-8deg)}' +
+    '.hero .txt{position:relative;z-index:1}.hero .go{position:relative;z-index:1}' +
+    '.hero h2{font-size:18px;font-weight:800}' +
+    '.go{border-radius:12px;padding:14px 24px;font-size:15px;display:flex;align-items:center;gap:8px}' +
+    '.kpis{gap:14px}' +
+    '.k{border-radius:14px;padding:16px 18px;display:flex;align-items:center;gap:14px;border:1px solid var(--borda);box-shadow:0 1px 2px rgba(16,24,40,.04)}' +
+    '.k::after{display:none}' +
+    '.k b{font-size:24px}' +
+    '.k .k-ico{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:#FFF1EC;color:var(--lar);flex:none}' +
+    '.k .k-ico svg{width:22px;height:22px}' +
+    '.k .k-t{display:flex;flex-direction:column}' +
+    '.card,.eq .card{border-radius:14px;border:1px solid var(--borda);box-shadow:0 1px 2px rgba(16,24,40,.04)}' +
+    '.card h3{font-size:14.5px}' +
+    '.tit-sec{font-size:15px;font-weight:800;color:var(--txt);margin:22px 0 10px}' +
+    '.autos{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}' +
+    '.auto{background:#fff;border:1px solid var(--borda);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px;transition:transform .15s,box-shadow .15s,border-color .15s;cursor:pointer}' +
+    '.auto:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(16,24,40,.08);border-color:#F7B39E}' +
+    '.auto .a-top{display:flex;align-items:center;gap:10px}' +
+    '.auto .a-ico{width:38px;height:38px;border-radius:11px;background:#FFF1EC;color:var(--lar);display:grid;place-items:center}' +
+    '.auto .a-ico svg{width:21px;height:21px}' +
+    '.auto b{font-size:14px;color:var(--txt)}' +
+    '.auto small{display:block;font-size:10.5px;color:var(--suave);text-transform:uppercase;letter-spacing:.06em;font-weight:700}' +
+    '.auto p{font-size:12.5px;color:var(--suave);line-height:1.45;flex:1}' +
+    '.auto .a-pe{display:flex;align-items:center;justify-content:space-between}' +
+    '.badge{font-size:11px;font-weight:700;border-radius:999px;padding:3px 9px;white-space:nowrap}' +
+    '.badge.ok{background:#ECFDF3;color:#067647}.badge.av{background:#FFFAEB;color:#B54708}.badge.er{background:#FEF3F2;color:#B42318}.badge.in{background:#F2F4F7;color:#475467}' +
+    '.auto .a-go{border:0;background:var(--lar);color:#fff;font-weight:700;font-size:12px;border-radius:9px;padding:7px 12px;cursor:pointer}' +
+    '.stl{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid #F2F4F7;font-size:13px}' +
+    '.stl:last-child{border-bottom:0}' +
+    '.stl i{width:9px;height:9px;border-radius:50%;flex:none}' +
+    '.stl i.ok{background:#12B76A}.stl i.of{background:#D0D5DD}.stl i.er{background:#F04438}' +
+    '.stl span{flex:1}.stl small{color:var(--suave)}' +
+    '.rec{display:flex;gap:10px;padding:8px 4px;border-bottom:1px solid #F2F4F7;font-size:12.5px;align-items:flex-start}' +
+    '.rec:last-child{border-bottom:0}' +
+    '.rec time{color:var(--suave);font-variant-numeric:tabular-nums;flex:none;width:44px}' +
+    '.rec .rm{flex:1;min-width:0}.rec .rm b{display:block;font-size:11px;color:var(--suave);font-weight:700}' +
+    '.ajuda{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}' +
+    '.aj{background:#fff;border:1px solid var(--borda);border-radius:14px;padding:16px 18px}' +
+    '.aj h4{display:flex;align-items:center;gap:8px;font-size:14px;margin-bottom:10px;color:var(--txt)}' +
+    '.aj h4 svg{width:20px;height:20px;color:var(--lar)}' +
+    '.aj ol{margin:0;padding-left:18px;font-size:13px;color:#344054;line-height:1.65}' +
+    '.log{display:none!important}' +
+    '.ca{position:fixed;z-index:8;bottom:0;background:#fff;border:1px solid var(--borda);border-bottom:0;border-radius:14px 14px 0 0;box-shadow:0 -8px 24px rgba(16,24,40,.08)}' +
+    '.ca-bar{display:flex;align-items:center;gap:10px;padding:10px 14px;font-size:13px;cursor:pointer}' +
+    '.ca-bar b{white-space:nowrap}' +
+    '.ca-dot{width:9px;height:9px;border-radius:50%;background:#98A2B3;flex:none}' +
+    '.ca-dot.ok{background:#12B76A}.ca-dot.er{background:#F04438}.ca-dot.av{background:#F79009}.ca-dot.in{background:#2E90FA}' +
+    '.ca-ult{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--suave)}' +
+    '.ca-cont{display:flex;gap:6px}' +
+    '.ca-b{border:1px solid var(--borda);background:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;color:#344054}' +
+    '.ca-b:hover{border-color:var(--lar);color:var(--lar)}' +
+    '.ca-lista{display:none;max-height:260px;overflow:auto;border-top:1px solid var(--borda)}' +
+    '.ca.aberta .ca-lista{display:block}' +
+    '.ca-lista td{font-size:12.5px;vertical-align:top}' +
+    '.ca-lista td.h{color:var(--suave);font-variant-numeric:tabular-nums}' +
+    '.ca-lista td.a{font-weight:600;color:#344054}' +
+    '.app{background:radial-gradient(520px 260px at 96% -4%,rgba(238,77,45,.16),transparent 70%),radial-gradient(380px 220px at 72% 0%,rgba(255,106,61,.10),transparent 70%),var(--fundo)}' +
+    'aside::after{content:"";position:absolute;left:-70px;bottom:-90px;width:260px;height:200px;border-radius:50%;background:radial-gradient(circle at 60% 40%,#FF6A3D,#EE4D2D);opacity:.9;pointer-events:none;z-index:0}' +
+    'aside::before{content:"";position:absolute;left:-40px;bottom:-40px;width:150px;height:110px;border-radius:50%;background:rgba(255,255,255,.08);pointer-events:none;z-index:1}' +
+    '.sb-nav,.rod{position:relative;z-index:2}' +
+    '.rod{border-top:0}' +
+    '.rod-v{background:rgba(23,25,35,.75)}' +
+    '.voltar,.trancar{background:rgba(23,25,35,.8)!important;border:1px solid rgba(255,255,255,.08)!important}' +
+    '.sb-top{padding:20px 16px 28px;border-radius:0 0 40px 0}' +
+    '.sb-logo{width:68px}' +
+    '.mi{padding:8px 10px;gap:12px}' +
+    '.mi .mi-ic{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;flex:none;background:linear-gradient(135deg,#FF7A45,#EE4D2D);color:#fff;box-shadow:0 3px 8px rgba(238,77,45,.3)}' +
+    '.mi .mi-ic svg{width:15px;height:15px;opacity:1}' +
+    '.mi.on{background:linear-gradient(90deg,#EE4D2D,#FF6A3D)}' +
+    '.mi.on .mi-ic{background:#fff;color:#EE4D2D;box-shadow:none}' +
+    '.vh-ico{width:44px;height:52px;background:transparent;color:var(--lar)}' +
+    '.vh-ico svg{width:38px;height:38px;stroke-width:2.3}' +
+    '.vh h1{font-size:26px}' +
+    '.hero{display:flex;align-items:center;gap:20px;padding:24px 28px}' +
+    '.hero::after{display:none}' +
+    '.hero .h-ico{width:54px;height:54px;flex:none;display:grid;place-items:center;color:#fff;position:relative;z-index:1}' +
+    '.hero .h-ico svg{width:46px;height:46px;stroke-width:2.4}' +
+    '.hero .h-bag{position:absolute;right:230px;top:50%;width:120px;margin-top:-62px;opacity:.22;transform:rotate(-8deg);pointer-events:none;filter:grayscale(1) brightness(3)}' +
+    '.go{background:#fff;color:#171923}' +
+    '.go::first-letter{color:var(--lar)}' +
+    '.k{padding:18px 18px}' +
+    '.k .k-ico{width:52px;height:52px;border-radius:14px;color:#fff;background:linear-gradient(135deg,#FF8A4C,#EE4D2D);box-shadow:0 6px 14px rgba(238,77,45,.28)}' +
+    '.k .k-ico svg{width:26px;height:26px;stroke-width:2.4}' +
+    '.k .k-ico.ci-grafico,.k .k-ico.ci-lista{background:linear-gradient(135deg,#FF8A4C,#EE4D2D)}.k .k-ico.ci-lista{background:linear-gradient(135deg,#FDB022,#F79009);box-shadow:0 6px 14px rgba(247,144,9,.28)}' +
+    '.k .k-ico.ci-ok{background:linear-gradient(135deg,#32D583,#12B76A);box-shadow:0 6px 14px rgba(18,183,106,.28)}' +
+    '.k .k-ico.ci-erro{background:linear-gradient(135deg,#F97066,#F04438);box-shadow:0 6px 14px rgba(240,68,56,.28)}' +
+    '.ca-on,.ca-cont,.ca-marca,.ca-b,.ca-dot{flex-shrink:0}.ca-cont .badge.ok{background:rgba(18,183,106,.16);color:#6CE9A6}.ca-cont .badge.av{background:rgba(247,144,9,.16);color:#FEC84B}.ca-cont .badge.er{background:rgba(240,68,56,.16);color:#FDA29B}' +
+    '.hero .h-bag{opacity:.14}' +
+    '.k b{font-size:28px;letter-spacing:-.02em}' +
+    '.card h3,.tit-sec{color:#171923}' +
+    '.ca{background:#171923;border-color:#171923;border-radius:14px;bottom:12px;box-shadow:0 10px 30px rgba(16,24,40,.25)}' +
+    '.ca-bar{color:#E4E7EC}' +
+    '.ca-bar b{color:#fff}' +
+    '.ca-ult{color:#AEB4C2}' +
+    '.ca-dot{width:20px;height:20px;display:grid;place-items:center;background:#475467}' +
+    '.ca-dot::after{content:"";width:9px;height:5px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg) translate(1px,-1px)}' +
+    '.ca-dot.er::after,.ca-dot.av::after{width:2px;height:8px;border:0;background:#fff;transform:none;border-radius:2px}' +
+    '.ca-on{font-size:11.5px;font-weight:700;color:#32D583;background:rgba(18,183,106,.14);border-radius:999px;padding:3px 10px;white-space:nowrap}' +
+    '.ca-on::before{content:"● ";}' +
+    '.ca-on.of{color:#F97066;background:rgba(240,68,56,.14)}' +
+    '.ca-marca{font-size:12px;color:#D0D5DD;white-space:nowrap;display:flex;align-items:center;gap:6px}' +
+    '.ca-b{background:transparent;border-color:rgba(255,255,255,.16);color:#E4E7EC}' +
+    '.ca-b:hover{border-color:#FF6A3D;color:#fff}' +
+    '.ca-lista{background:#fff;border-radius:0 0 14px 14px}' +
+    'main{padding-bottom:96px}' +
     '</style>' +
     '<button class="pilula" id="pilula" title="Abrir o painel">' + ICONE + ' ' + NOME + ' <small id="pilSt"></small></button>' +'<div class="app" id="app"><div class="barra-t" id="barraT"><b>' + ICONE + ' ' + NOME + '<small>v' + VERSAO + '</small></b>' +'<button class="wb" id="bMin" title="Minimizar">—</button><button class="wb" id="bMax" title="Modo janela">❐</button><button class="wb x" id="bFec" title="Fechar o painel">✕</button></div>' +'<div class="corpo"><aside>' +
-      '<div class="logo"><span>' + ICONE + '</span><div>' + NOME + '<small>' + (SUP ? 'Gestão do time de qualidade' : 'Automações do WMS') + '</small></div></div>' +
-      '<div class="sec">Automações</div>' +
-      '<button class="mi on" data-v="onhand">📦 On-Hand</button>' +
-      '<button class="mi" data-v="cub">📏 Cubiscan</button>' +
-      '<button class="mi" data-v="rt">🔁 Rack Transfer</button>' +
-      '<button class="mi" data-v="start">🌅 Start do turno</button>' +
-      '<button class="mi" data-v="rel">📑 Puxar relatórios</button>' +
-      '<button class="mi" data-v="etq">🏷️ Imprimir etiqueta</button>' +
-      '<button class="mi" data-v="nw">⚖️ Net Weight</button>' +
-      '<button class="mi" data-v="prod">📈 Produtividade</button>' +
-      '<button class="mi" data-v="ret">↩️ Avaliados Returns</button>' +
-      '<button class="mi" data-v="retme">↩️ Avaliados Returns</button>' +
-      '<button class="mi" data-v="aloc">👷 Alocação</button>' +
-      '<button class="mi" disabled title="Em breve">🔜 Próxima automação</button>' +
-      '<div class="sec">Sistema</div><button class="mi" data-v="config">🛠️ Configurações</button>' +
-      '<div class="rod">v' + VERSAO + (temApp ? (String(window[G.app]).indexOf('ext-') === 0 ? ' · extensão ✓' : ' · app ✓') : '') + ' · roda com o seu login<button class="voltar" id="fechar">— Minimizar</button><button class="trancar" id="trancar">🔒 Bloquear painel</button></div>' +
-    '</aside><main>' +
-      '<section class="view on" id="v-onhand"><h1>On-Hand Inventory Map</h1><p class="sub">Baixa do WMS, junta as planilhas, remove as zonas da lista e entrega a planilha pronta.</p>' +
-        '<div class="hero"><div class="txt"><h2>📥 Baixar On-Hand agora</h2><p>Um clique: o painel pede a exportação ao WMS, espera ficar pronta, junta tudo e baixa a planilha limpa. Pode levar alguns minutos — dá pra continuar usando o PC.</p>' +
-          '<div class="prog" id="prog"><div class="barra"><i id="barra"></i></div><div class="st" id="st"></div></div></div>' +
-          '<button class="go" id="go">📥 Baixar On-Hand</button></div>' +
-        '<div class="ultimo" id="ultimo"><button class="btn l" id="denovo">⬇️ Baixar a planilha de novo</button><span id="ultNome" style="color:#6b7280;font-size:13px"></span></div>' +
-        '<div class="kpis"><div class="k"><b id="k1">—</b><span>planilhas juntadas</span></div><div class="k"><b id="k2">—</b><span>linhas lidas</span></div><div class="k"><b id="k3">—</b><span>linhas removidas</span></div><div class="k d"><b id="k4">—</b><span>linhas na planilha</span></div></div>' +
-        '<div class="grid"><div class="card"><h3>🧹 Removidas por zona</h3><div class="zona-res" id="zres"></div></div>' +
-          '<div class="card"><h3>📂 Já tem o arquivo baixado?</h3><div class="drop" id="drop">Arraste aqui o .zip / .csv / .xlsx do On-Hand<br><small>ou clique para escolher</small></div><input type="file" id="arq" multiple accept=".zip,.csv,.xlsx" hidden></div></div>' +
-        '<div class="card" style="margin-top:16px"><label class="ck" style="font-weight:600"><input type="checkbox" id="ohLotes"> Separar em lotes para Rack Transfer</label>' +
-          '<div style="font-size:13px;color:#6b7280;margin-top:6px">Tira SKU repetido (fica a posição com mais estoque), separa por zona e monta lotes de até <input id="ohMax" type="number" style="width:70px;border:1px solid #e5e7eb;border-radius:6px;padding:3px 6px"> SKUs, com a tabela dinâmica Lote &gt; rua.</div></div>' +
-        '<div class="log" id="log"></div></section>' +
+      '<div class="sb-top"><img class="sb-logo" src="' + LOGO_MARCA + '" alt=""><div class="sb-nome">' + NOME + '<small>' + (SUP ? 'Gestão do time de qualidade' : 'Automações do WMS') + '</small></div></div>' +
+      '<nav class="sb-nav" id="sbNav"></nav>' +
+      '<div class="rod"><div class="rod-v" id="rodV">v' + VERSAO + (temApp ? (String(window[G.app]).indexOf('ext-') === 0 ? ' · extensão conectada' : ' · app conectado') : '') + '</div><button class="voltar" id="fechar">⟵ Minimizar</button><button class="trancar" id="trancar">🔒 Bloquear painel</button></div>' +
+    '</aside><main id="mainQ">' +
+      '<header class="topo"><div class="topo-t"><b>' + NOME + '</b><span>' + (SUP ? 'Gestão de time de qualidade · BRFPE1' : 'Automações do WMS · BRFPE1') + '</span></div>' +
+        '<div class="topo-d"><span class="st-on" id="stOn" title="Situação da conexão com o WMS"><i></i><b id="stOnT">Verificando…</b></span><span class="chip-v">v' + VERSAO + '</span><span class="avt" id="avatar" title="">··</span></div></header>' +
+      '<section class="view" id="v-inicio"><h1>Início</h1><p class="sub">Escolha uma automação aqui ou no menu ao lado. Tudo o que rodar aparece na Central de atividades, lá embaixo.</p>' +
+        '<div class="hero"><div class="txt"><h2 id="inOla">Olá! 👋</h2><p id="inOlaT">Tudo pronto para começar.</p></div><button class="go" id="inAjuda">❓ Como usar</button></div>' +
+        '<div class="kpis" id="inKpis"></div>' +
+        '<div class="tit-sec">Central de automações</div><div class="autos" id="inAutos"></div>' +
+        '<div class="grid"><div class="card"><h3>⚙️ Automações em segundo plano</h3><div id="inStatus"></div></div><div class="card"><h3>🕘 Atividades recentes</h3><div id="inRecentes"></div></div></div>' +
+      '</section>' +
+      '<section class="view" id="v-ajuda"><h1>Ajuda</h1><p class="sub">Como usar cada ferramenta, em poucos passos.</p><div class="ajuda" id="ajLista"></div>' +
+        '<div class="card" style="margin-top:16px"><h3>ℹ️ Sobre esta versão</h3><div class="dica" style="margin-top:0" id="ajVersao"></div></div></section>' +
+
       '<section class="view" id="v-cub"><h1>Cubiscan — lotes por rua</h1><p class="sub">Puxa o backlog do Cubiscan, monta a tabela de ruas e junta as ruas vizinhas em lotes de <b id="cubFaixa"></b> SKUs. Tudo numa planilha só.</p>' +
         '<div class="hero"><div class="txt"><h2>📏 Montar lotes do Cubiscan</h2><p id="cubTxt"></p>' +
           '<div class="prog" id="cprog"><div class="barra"><i id="cbarra"></i></div><div class="st" id="cst"></div></div></div>' +
@@ -711,34 +846,6 @@
           '<button class="go" id="rgo">🔁 Ajustar tudo</button></div>' +
         '<div class="kpis"><div class="k"><b id="r1">—</b><span>SKUs na lista</span></div><div class="k"><b id="r2">—</b><span>ajustados para 1</span></div><div class="k"><b id="r3">—</b><span>com aviso</span></div><div class="k d"><b id="r4">—</b><span>removidos</span></div></div>' +
         '<label class="ck" style="margin-top:14px"><input type="checkbox" id="rremover" checked> Remover os SKUs com “More than Suggested Pick Qty”</label>' +
-      '</section>' +
-      '<section class="view" id="v-start"><h1>Start do turno</h1><p class="sub">Monta a mensagem do Start com a data de hoje e o backlog do EOS Returns From Buyer. Complete HCs e folgas e copie.</p>' +
-        '<div class="grid" style="margin-top:0">' +
-          '<div class="card"><h3>⚙️ Dados</h3>' +
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label>Turno</label><select id="sTurno" style="width:100%;border:1px solid #e5e7eb;border-radius:8px;padding:8px"><option>T1</option><option>T2</option><option>T3</option></select></div>' +
-            '<div><label>Data</label><input id="sData" style="width:100%;border:1px solid #e5e7eb;border-radius:8px;padding:8px"></div></div>' +
-            '<label>Backlog de Returns (soma dos saldos das LHs)</label><div style="display:flex;gap:8px"><input id="sBack" type="number" style="flex:1;border:1px solid #e5e7eb;border-radius:8px;padding:8px;font-size:16px;font-weight:700"><button class="btn l" id="sPuxar">📥 Puxar do EOS</button></div>' +
-            '<div id="sLhs" style="font-size:12px;color:#6b7280;margin-top:6px;max-height:120px;overflow:auto"></div>' +
-            '<label>HCs (opcional)</label><input id="sHcs" placeholder="Ex.: Wemesson, Daniel P." style="width:100%;border:1px solid #e5e7eb;border-radius:8px;padding:8px">' +
-            '<label>Folga DSR (opcional)</label><input id="sFolga" placeholder="Ex.: Amanda, Marcos" style="width:100%;border:1px solid #e5e7eb;border-radius:8px;padding:8px">' +
-            '<details style="margin-top:12px"><summary style="cursor:pointer;font-size:12px;color:#6b7280">✏️ Editar o modelo da mensagem</summary><textarea id="sModelo" style="height:260px;margin-top:8px"></textarea>' +
-            '<div style="font-size:11px;color:#6b7280;margin-top:4px">Use {saudacao} {turno} {data} {hcs} {folga} {backlog}</div><button class="btn" id="sPadrao" style="margin-top:6px">Voltar ao modelo padrão</button></details>' +
-          '</div>' +
-          '<div class="card"><h3>💬 Mensagem pronta</h3><textarea id="sMsg" style="height:420px;font-family:Segoe UI,Arial,sans-serif;font-size:13.5px"></textarea>' +
-            '<div style="display:flex;gap:8px;margin-top:10px"><button class="btn l" id="sCopiar" style="flex:1;padding:12px;font-size:15px">📋 Copiar mensagem</button></div><div id="sOk" class="ok" style="font-size:13px;margin-top:6px;color:#16a34a"></div></div>' +
-        '</div>' +
-      '</section>' +
-      '<section class="view" id="v-rel"><h1>Puxar relatórios</h1><p class="sub">Escolha a data e os relatórios. O painel pede ao WMS, espera ficar pronto e baixa cada um já em planilha (.xlsx), com tudo junto numa aba.</p>' +
-        '<div class="grid" style="margin-top:0"><div class="card"><h3>📅 Data do relatório</h3>' +
-          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label>De</label><input type="date" id="relDe" style="width:100%;border:1px solid #e5e7eb;border-radius:8px;padding:8px"></div>' +
-          '<div><label>Até</label><input type="date" id="relAte" style="width:100%;border:1px solid #e5e7eb;border-radius:8px;padding:8px"></div></div>' +
-          '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn" data-rd="1">Ontem</button><button class="btn" data-rd="0">Hoje</button><button class="btn" data-rd="7">Últimos 7 dias</button></div>' +
-          '<div style="font-size:12px;color:#6b7280;margin-top:8px">Pega o dia inteiro (00:00 até 23:59). Para um dia só, deixe De e Até iguais.</div></div>' +
-          '<div class="card"><h3>📋 Quais relatórios</h3><div id="relLista"></div></div></div>' +
-        '<div class="hero" style="margin-top:16px"><div class="txt"><h2>📥 Puxar do WMS</h2><p>Um relatório por vez. Pode continuar usando o PC enquanto o WMS gera.</p>' +
-          '<div class="prog" id="rProg"><div class="barra"><i id="rBarra"></i></div><div class="st" id="rSt"></div></div></div>' +
-          '<button class="go" id="relGo">📥 Puxar relatórios</button></div>' +
-        '<div class="card" style="margin-top:16px"><h3>⬇️ Baixados nesta sessão</h3><div id="relFeitos" style="font-size:13px;color:#6b7280">Nenhum ainda.</div></div>' +
       '</section>' +
       '<section class="view" id="v-etq"><h1>Imprimir etiqueta</h1><p class="sub">Pede a etiqueta ao WMS e imprime direto pelo Chrome — funciona mesmo quando o programa de impressão da Shopee trava.</p>' +
         '<div class="eq"><div class="card">' +
@@ -762,27 +869,6 @@
         '<div class="card"><h4>Resultado</h4><div class="kpis" style="grid-template-columns:repeat(3,1fr);margin-top:0"><div class="k"><b id="nwK1">0</b><span>SKUs</span></div><div class="k"><b id="nwK2">0</b><span>Com Net Weight</span></div><div class="k d"><b id="nwK3">0</b><span>Sem valor / erro</span></div></div>' +
           '<div class="tbw"><table class="tb"><thead><tr><th>SKU</th><th style="text-align:right">Net Weight (kg)</th></tr></thead><tbody id="nwTb"><tr><td colspan="2" style="color:#9ca3af">Nada ainda.</td></tr></tbody></table></div>' +
           '<button class="btn l" id="nwBaixar" style="margin-top:12px;width:100%;display:none">⬇️ Baixar planilha preenchida</button></div></div>' +
-      '</section>' +
-      '<section class="view" id="v-prod"><h1>Produtividade hora a hora</h1><p class="sub">Puxa do dashboard de produtividade do WMS (Picking e Checking), pessoa por pessoa e hora por hora, e joga na sua planilha do Google — sempre atualizando. Na planilha você escolhe de que hora até que hora e vê quem está batendo a meta.</p>' +
-        '<div class="eq"><div class="card">' +
-          '<h4><span class="n">1</span>Atualização automática</h4>' +
-          '<div class="linha"><button class="imp" id="prAuto">▶️ Ligar automático</button></div>' +
-          '<label class="ck" style="margin-top:10px"><input type="checkbox" id="prRet"> Mandar também as avaliações de Returns (QC) → aba Returns da planilha</label>' +
-          '<div class="prl">A cada <select id="prMin"><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option></select>' +
-            '<button class="btn" id="prAgora">🔄 Atualizar agora</button></div>' +
-          '<div class="prog" id="prProg" style="margin-top:14px"><div class="barra" style="background:#f1f2f4"><i id="prBarra" style="background:#EE4D2D"></i></div><div class="st" id="prSt" style="color:#374151"></div></div>' +
-          '<div class="est" id="prRes"></div>' +
-          '<div class="kpis" style="grid-template-columns:repeat(3,1fr)"><div class="k"><b id="prK1">—</b><span>Picking nesta hora (pessoas)</span></div><div class="k"><b id="prK2">—</b><span>Checking nesta hora (pessoas)</span></div><div class="k d"><b id="prK3">—</b><span>Última atualização</span></div></div>' +
-          '<h4><span class="n">2</span>Puxar um dia inteiro (ex.: ontem)</h4>' +
-          '<div class="prl"><input type="date" id="prDia"><button class="btn l" id="prDiaGo">📥 Mandar esse dia pra planilha</button></div>' +
-          '<div class="dica">💡 O automático roda enquanto esta aba do WMS estiver aberta (pode minimizar o painel e usar outras abas). Fechou o Chrome ou o PC dormiu? Ao abrir de novo ele continua sozinho e completa as horas que faltaram (últimas 24 h).</div></div>' +
-        '<div class="card"><h4>Conexão com a planilha</h4>' +
-          '<label>Link do app da planilha (termina em /exec)</label><input class="campo" id="prUrl" placeholder="https://script.google.com/macros/s/…/exec">' +
-          '<label>Token (menu 📈 Produtividade → Ver token)</label><input class="campo" id="prTok" placeholder="token da planilha">' +
-          '<label>Seu e-mail do WMS</label><input class="campo" id="prEmail" placeholder="voce@shopee.com">' +
-          '<div class="prl"><button class="btn l" id="prSalvar">Salvar</button><button class="btn" id="prTeste">🧪 Testar envio</button></div>' +
-          '<div class="est" id="prCx"></div>' +
-          '<div class="dica">A meta é calculada na planilha: meta cheia (Picking 210 · Checking 230) × % da LC. Quem está em <b>sinergia</b> usa a meta de <b>LC0</b> (45%). Dá pra mudar tudo na aba <b>Config</b> da planilha.</div></div></div>' +
       '</section>' +
       '<section class="view" id="v-ret"><h1>Avaliados Returns (RFB)</h1><p class="sub">Puxa do WMS todas as avaliações de devolução (QC) do período — pela <b>data real da avaliação</b> — com BR, SKU, quantidade, quem avaliou e a decisão. Entrega a planilha nas colunas da base RFB e o resumo por semana.</p>' +
         '<div class="eq"><div class="card">' +
@@ -893,16 +979,14 @@
             '<div class="dica">Publica a lista do pessoal, a lista de turnos do Returns, a tolerância e o que está ligado (alertas, fechamento, produtividade). Depois de salvar, publica sozinho.</div></div>' +
         '</div></div>' +
       '</section>' +
-      '<section class="view" id="v-config"><h1>Configurações</h1><p class="sub">Ficam salvas neste navegador.</p><div class="card" style="max-width:560px">' +
-        '<h3>On-Hand</h3><label>Zonas para remover (uma por linha)</label><textarea id="zonas"></textarea>' +
-        '<label class="ck" style="margin-top:12px"><input type="checkbox" id="dup"> Remover linhas duplicadas</label>' +
-        '<div style="margin-top:14px;display:flex;gap:8px"><button class="btn l" id="salvar">Salvar</button><button class="btn" id="padrao">Voltar ao padrão</button><span id="msg" class="ok" style="align-self:center;font-size:13px"></span></div>' +
-      '</div>' +
+      '<section class="view" id="v-config"><h1>Configurações</h1><p class="sub">Ficam salvas neste navegador.</p>' +
       '<div class="card" id="cfgTime" style="max-width:560px;margin-top:16px;display:none"><h3>🤝 Coleta automática do time</h3>' +
         '<div class="dica" style="margin-top:0">Coloque a chave do time uma vez. Depois disso este painel coleta sozinho (alertas de idle, relatório das 00:00, produtividade) sempre que o WMS estiver aberto. Não precisa clicar em nada.</div>' +
         '<div class="prl"><input id="ctChave2" type="password" autocomplete="off" placeholder="Chave do time (peça pro Daniel)" style="flex:1;min-width:180px"><button class="btn l" id="ctConectar2">🔗 Conectar</button></div>' +
         '<div class="dica" id="ctSt2"></div>' +
       '</div></section>' +
+      '<div class="ca" id="ca"><div class="ca-bar" id="caBar"><span class="ca-dot" id="caDot"></span><b>Central de atividades</b><span class="ca-ult" id="caUlt">Nenhuma atividade ainda</span><span class="ca-on of" id="caOn">Offline</span><span class="ca-cont" id="caCont"></span><span class="ca-marca">▮▮ Qualidade Shopee • BRFPE1</span><button class="ca-b" id="caLimpar" title="Limpa só a lista da tela">Limpar</button><button class="ca-b" id="caTog">Expandir ▲</button></div>' +
+        '<div class="ca-lista" id="caLista"><table class="tb"><thead><tr><th style="width:88px">Horário</th><th style="width:170px">Automação</th><th>Mensagem</th><th style="width:96px">Status</th></tr></thead><tbody id="caTb"></tbody></table></div></div>' +
     '</main></div><div class="alca" id="alca" title="Arraste para mudar o tamanho"></div>' +
     '<div class="lock" id="lock"><form class="lkbox" id="lkBox" autocomplete="off"><div class="ico">🔒</div><h2>' + NOME + '</h2><p>Área restrita do time de qualidade.<br>Digite a senha para entrar.</p>' +
       '<input type="password" id="lkSenha" placeholder="Senha" autocomplete="off"><button type="submit">Entrar</button><div class="lkerr" id="lkErr"></div><small>Fica liberado por 12 horas neste navegador.</small></form></div>' +
@@ -925,24 +1009,110 @@
     var bx = $('lkBox'); bx.classList.remove('shake'); void bx.offsetWidth; bx.classList.add('shake');
   };
   $('trancar').onclick = trancar;
-  function log(t, c) { var l = $('log'), d = document.createElement('div'); if (c) d.className = c; d.textContent = '[' + new Date().toLocaleTimeString('pt-BR') + '] ' + t; l.appendChild(d); l.scrollTop = l.scrollHeight; }
-  function aviso(t, pct) { $('prog').classList.add('on'); $('st').textContent = t; if (pct != null) $('barra').style.width = Math.min(100, pct) + '%'; $('pilSt').textContent = '· ' + t; }
+  /* ---------- Central de atividades (substitui a caixa preta de log) ---------- */
+  var ATV_KEY = CHAVE + '_atv', ATV = [], atvUlt = { t: '', em: 0 };
+  try { ATV = JSON.parse(localStorage.getItem(ATV_KEY) || '[]'); } catch (e) { ATV = []; }
+  var ST_NOME = { ok: 'Concluído', er: 'Erro', av: 'Atenção', in: 'Informação' };
+  function log(t, c, quem) {
+    t = String(t); if (t === atvUlt.t && Date.now() - atvUlt.em < 4000) return; atvUlt = { t: t, em: Date.now() };
+    var st = c === 'ok' ? 'ok' : c === 'er' ? (/^⚠️/.test(t) ? 'av' : 'er') : /^✅/.test(t) ? 'ok' : /^❌/.test(t) ? 'er' : /^⚠️|^⏱|^⏹/.test(t) ? 'av' : 'in';
+    var item = { h: Date.now(), a: quem || (typeof vistaAtual !== 'undefined' ? nomeVista(vistaAtual) : NOME), m: t, s: st };
+    ATV.unshift(item); if (ATV.length > 200) ATV.length = 200;
+    try { localStorage.setItem(ATV_KEY, JSON.stringify(ATV)); } catch (e) {}
+    try { console.debug('[' + NOME + '] ' + item.a + ' · ' + t); } catch (e) {}   // registro técnico pra depuração
+    caPintar();
+  }
+  function caPintar() {
+    if (!$('caTb')) return;
+    var vis = ATV.filter(function (x) { return !caLimpoEm || x.h > caLimpoEm; }), u = vis[0];
+    $('caUlt').textContent = u ? new Date(u.h).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + ' · ' + u.a + ' — ' + u.m : 'Nenhuma atividade ainda';
+    $('caDot').className = 'ca-dot ' + (u ? u.s : '');
+    var hoje = new Date().toDateString(), cnt = { ok: 0, er: 0, av: 0 };
+    vis.forEach(function (x) { if (new Date(x.h).toDateString() === hoje && cnt[x.s] != null) cnt[x.s]++; });
+    $('caCont').innerHTML = (cnt.ok ? '<span class="badge ok">' + cnt.ok + ' ok</span>' : '') + (cnt.av ? '<span class="badge av">' + cnt.av + ' atenção</span>' : '') + (cnt.er ? '<span class="badge er">' + cnt.er + ' erro</span>' : '');
+    $('caTb').innerHTML = vis.slice(0, 120).map(function (x) {
+      return '<tr><td class="h">' + new Date(x.h).toLocaleTimeString('pt-BR') + '</td><td class="a">' + escH(x.a) + '</td><td>' + escH(x.m) + '</td><td><span class="badge ' + x.s + '">' + ST_NOME[x.s] + '</span></td></tr>';
+    }).join('') || '<tr><td colspan="4" style="color:#667085">Nada por aqui ainda.</td></tr>';
+    if (typeof inPintar === 'function' && vistaAtual === 'inicio') inPintar();
+  }
+  var caLimpoEm = 0;
+  try { caLimpoEm = Number(localStorage.getItem(ATV_KEY + '_limpo')) || 0; } catch (e) {}
+  function aviso(t, pct) { $('pilSt').textContent = '· ' + t; }
   var ultimo = null;
 
+  /* ---------- Navegação ---------- */
+  var SVG = {
+    casa: '<path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+    regua: '<rect x="2" y="7" width="20" height="10" rx="2"/><path d="M6 7v4M10 7v3M14 7v4M18 7v3"/>',
+    setas: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
+    balanca: '<path d="M12 3v18M7 21h10M5 7h14"/><path d="m5 7-3 7a3 3 0 0 0 6 0L5 7ZM19 7l-3 7a3 3 0 0 0 6 0l-3-7Z"/>',
+    pessoas: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M21.5 20a6.5 6.5 0 0 0-4-6"/>',
+    check: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="m9 12 2 2 4-4"/>',
+    etiqueta: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+    engrenagem: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',
+    ajuda: '<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>',
+    grafico: '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>',
+    subindo: '<path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/><path d="M4 21v-2M9 21v-5M14 21v-3M19 21v-6"/>',
+    ok: '<path d="M20 6 9 17l-5-5"/>', erro: '<circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/>', lista: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'
+  };
+  function svg(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (SVG[n] || '') + '</svg>'; }
+  var MENU = [
+    { sec: 'Visão geral', itens: [{ v: 'inicio', n: 'Início', i: 'casa' }] },
+    { sec: 'Gestão de estoque', itens: [
+      { v: 'cub', n: 'Cubiscan', i: 'regua', d: 'Puxa o backlog do Cubiscan, junta as ruas em lotes e baixa a planilha pronta.' },
+      { v: 'rt', n: 'Rack Transfer', i: 'setas', d: 'Coloca 1 unidade em todos os SKUs da tarefa e tira os que dão aviso.' },
+      { v: 'nw', n: 'Net Weight', i: 'balanca', d: 'Busca no WMS o Net Weight de uma lista de SKUs e monta a planilha.' }] },
+    { sec: 'Gestão operacional', itens: [{ v: 'aloc', n: 'Alocação', i: 'pessoas', d: 'Onde está o seu pessoal agora, idle calculado e relatórios do time.' }] },
+    { sec: 'Qualidade e Returns', itens: [
+      { v: 'ret', n: 'Avaliados Returns', i: 'check', d: 'Puxa as avaliações de devolução do período, pronto pra colar na base.' },
+      { v: 'retme', n: 'Avaliados Returns', i: 'check', d: 'As suas avaliações de devolução do dia, prontas pra copiar.' },
+      { v: 'etq', n: 'Imprimir etiqueta', i: 'etiqueta', d: 'Pede a etiqueta ao WMS e imprime direto pelo Chrome.' }] },
+    { sec: 'Sistema', itens: [{ v: 'config', n: 'Configurações', i: 'engrenagem' }, { v: 'ajuda', n: 'Ajuda', i: 'ajuda' }] }
+  ];
+  var CAT = {}; MENU.forEach(function (g) { g.itens.forEach(function (it) { CAT[it.v] = { sec: g.sec, it: it }; }); });
+  // operação: Cubiscan, Rack Transfer, Imprimir etiqueta e Avaliados Returns (da pessoa). Gestão: tudo.
+  var VISTAS = SUP ? ['inicio', 'cub', 'rt', 'nw', 'aloc', 'ret', 'etq', 'config', 'ajuda'] : ['inicio', 'cub', 'rt', 'etq', 'retme', 'ajuda'];
+  $('sbNav').innerHTML = MENU.map(function (g) {
+    var vis = g.itens.filter(function (it) { return VISTAS.indexOf(it.v) >= 0; });
+    return '<div class="sec"' + (vis.length ? '' : ' style="display:none"') + '>' + g.sec + '</div>' + g.itens.map(function (it) {
+      return '<button class="mi" data-v="' + it.v + '" title="' + escH(it.d || it.n) + '"' + (VISTAS.indexOf(it.v) < 0 ? ' style="display:none"' : '') + '><span class="mi-ic">' + svg(it.i) + '</span><span>' + it.n + '</span></button>';
+    }).join('');
+  }).join('');
+  function secoes() { raiz.querySelectorAll('#sbNav .sec').forEach(function (sc) { var n = sc.nextElementSibling, tem = false; while (n && !n.classList.contains('sec')) { if (n.style.display !== 'none') tem = true; n = n.nextElementSibling; } sc.style.display = tem ? '' : 'none'; }); }
+  function nomeVista(v) { return CAT[v] ? CAT[v].it.n : v; }
+  var vistaAtual = 'inicio';
+  function irPara(v) { var b = raiz.querySelector('.mi[data-v="' + v + '"]'); if (b) b.click(); }
   raiz.querySelectorAll('.mi[data-v]').forEach(function (b) {
     b.onclick = function () {
       raiz.querySelectorAll('.mi').forEach(function (x) { x.classList.remove('on'); }); b.classList.add('on');
       raiz.querySelectorAll('.view').forEach(function (v) { v.classList.remove('on'); }); $('v-' + b.dataset.v).classList.add('on');
+      vistaAtual = b.dataset.v; if (vistaAtual === 'inicio') inPintar(); $('mainQ').scrollTop = 0;
     };
   });
-  // operação: só Cubiscan, Rack Transfer, Start do turno, Imprimir etiqueta e Avaliados Returns (da pessoa). Gestão: tudo.
-  var VISTAS = SUP ? ['onhand', 'cub', 'rt', 'start', 'rel', 'etq', 'nw', 'prod', 'ret', 'aloc'] : ['cub', 'rt', 'start', 'etq', 'retme'];
-  raiz.querySelectorAll('.mi[data-v]').forEach(function (b) { if (b.dataset.v !== 'config' && VISTAS.indexOf(b.dataset.v) < 0) b.style.display = 'none'; });
-  raiz.querySelector('.mi[data-v="' + VISTAS[0] + '"]').onclick();
+  // cabeçalho padrão de cada tela: ícone + título + descrição
+  raiz.querySelectorAll('.view').forEach(function (sec) {
+    var v = sec.id.replace('v-', ''), h1 = sec.querySelector(':scope > h1'), sub = sec.querySelector(':scope > .sub');
+    if (!h1) return;
+    var vh = document.createElement('div'); vh.className = 'vh';
+    vh.innerHTML = '<span class="vh-ico">' + svg(CAT[v] ? CAT[v].it.i : 'lista') + '</span><div></div>';
+    sec.insertBefore(vh, h1); vh.lastChild.appendChild(h1); if (sub) vh.lastChild.appendChild(sub);
+  });
+  // faixa laranja: ícone à esquerda e a sacola do logo ao fundo
+  raiz.querySelectorAll('.view .hero').forEach(function (h) {
+    var ic = document.createElement('span'); ic.className = 'h-ico'; ic.innerHTML = svg('subindo'); h.insertBefore(ic, h.firstChild);
+    var bg = document.createElement('img'); bg.className = 'h-bag'; bg.src = LOGO_MARCA; bg.alt = ''; h.appendChild(bg);
+  });
+  // KPIs: ícone em cada cartão
+  raiz.querySelectorAll('.view .kpis .k').forEach(function (k, n) {
+    if (k.querySelector('.k-ico')) return;
+    var nIc = ['lista', 'ok', 'erro', 'grafico'][n % 4], ic = document.createElement('span'); ic.className = 'k-ico ci-' + nIc; ic.innerHTML = svg(nIc);
+    var t = document.createElement('div'); t.className = 'k-t'; while (k.firstChild) t.appendChild(k.firstChild);
+    k.appendChild(ic); k.appendChild(t);
+  });
   if (SUP) { var pl0 = $('pilula'); pl0.style.borderLeftColor = '#2563EB'; pl0.style.top = '58%'; $('cfgTime').style.display = 'block'; }
   // Alocação (configuração do time, relatórios, alertas) aparece só para o dono; a coleta roda em segundo plano para todos
-  if (SUP) { var miAl = raiz.querySelector('.mi[data-v="aloc"]'); miAl.style.display = 'none'; retSouDono().then(function (d) { if (d) miAl.style.display = ''; }); }
-  
+  if (SUP) { var miAl = raiz.querySelector('.mi[data-v="aloc"]'); miAl.style.display = 'none'; secoes(); retSouDono().then(function (d) { if (d) { miAl.style.display = ''; secoes(); inPintar(); } }); }
+
   /* ---------- Janela: maximizado / janela / minimizado, mover e redimensionar ---------- */
   var app = $('app'), pil = $('pilula');
   var jan = cfg.janela || { x: 60, y: 40, w: Math.min(1100, window.innerWidth - 120), h: Math.min(720, window.innerHeight - 80) };
@@ -985,7 +1155,7 @@
   $('bMax').onclick = function () { modo = modo === 'janela' ? 'max' : 'janela'; aplicar(); guardarJanela(); };
   $('barraT').addEventListener('dblclick', function (e) { if (e.target.tagName !== 'BUTTON') $('bMax').onclick(); });
   $('bFec').onclick = function () {
-    if ($('go').disabled && !confirm('Tem uma automação rodando. Fechar mesmo assim?')) return;
+    if (raiz.querySelector('.go:disabled,.imp:disabled') && !confirm('Tem uma automação rodando. Fechar mesmo assim?')) return;
     host.remove(); delete window[G.alt];
   };
   function arrastar(el, aoMover) {
@@ -1015,103 +1185,94 @@
   })();
   aplicar();
 
+  /* ---------- Central de atividades: abrir/fechar, limpar, posição ---------- */
+  function caPos() { var m = $('mainQ'), r = m.getBoundingClientRect(); $('ca').style.left = (r.left + 20) + 'px'; $('ca').style.width = Math.max(300, r.width - 40) + 'px'; }
+  $('caBar').onclick = function (e) { if (e.target.id === 'caLimpar') return; $('ca').classList.toggle('aberta'); $('caTog').textContent = $('ca').classList.contains('aberta') ? 'Minimizar ▼' : 'Expandir ▲'; };
+  $('caLimpar').onclick = function () { if (!confirm('Limpar a lista da Central de atividades? (os registros técnicos continuam no console)')) return; caLimpoEm = Date.now(); try { localStorage.setItem(ATV_KEY + '_limpo', String(caLimpoEm)); } catch (e) {} caPintar(); };
+  window.addEventListener('resize', caPos); new ResizeObserver(caPos).observe($('mainQ')); setTimeout(caPos, 50);
+  caPintar();
 
-  function mostrarResultado(r) {
-    $('k1').textContent = fmt(r.arquivos); $('k2').textContent = fmt(r.lidas);
-    $('k3').textContent = fmt(r.lidas - r.final); $('k4').textContent = fmt(r.final);
-    $('zres').innerHTML = cfg.zonas.map(function (z) { z = z.trim().toUpperCase(); return '<div class="zr"><b>' + fmt(r.porZona[z] || 0) + '</b>' + escH(z) + '</div>'; }).join('');
-    ultimo = r; $('ultimo').classList.add('on'); $('ultNome').textContent = r.nome;
-    log('✅ Planilha pronta: ' + r.nome + ' — ' + fmt(r.final) + ' linhas (filtro pela coluna "' + r.coluna + '")' + (r.lotes ? ' · ' + fmt(r.lotes) + ' lotes com ' + fmt(r.unicos) + ' SKUs únicos' : ''), 'ok');
+  /* ---------- Resultados das automações caem na Central sozinhos ---------- */
+  (function () {
+    var vistos = new WeakMap();
+    new MutationObserver(function (ms) {
+      ms.forEach(function (m) {
+        var el = m.target.nodeType === 3 ? m.target.parentElement : m.target; if (!el || !el.closest || el.closest('#ca') || el.closest('#v-inicio')) return;
+        var alvo = el.closest('.st,.est,.dica,[id$="St"],[id$="st"]'); if (!alvo) return;
+        var t = (alvo.textContent || '').trim(); if (!/^(✅|❌|⚠️|⏹|⏱|📤)/.test(t) || vistos.get(alvo) === t) return;
+        vistos.set(alvo, t); var sec = alvo.closest('.view'); log(t.slice(0, 300), null, sec ? nomeVista(sec.id.replace('v-', '')) : NOME);
+      });
+    }).observe($('mainQ'), { subtree: true, childList: true, characterData: true });
+  })();
+
+  /* ---------- Conexão e usuário ---------- */
+  async function checarConexao() {
+    var ok = false;
+    try { var r = await fetch('/api/v2/apps/dashboard/labor/dsstaff/search_staff_no?key=a', { credentials: 'include' }); var j = await r.json(); ok = j && j.retcode === 0; } catch (e) { ok = false; }
+    var naWms = location.hostname.indexOf('wms.') === 0;
+    $('caOn').className = 'ca-on' + (ok ? '' : ' of'); $('caOn').textContent = ok ? 'Online' : 'Offline';
+    $('stOn').className = 'st-on ' + (ok ? 'ok' : 'er'); $('stOnT').textContent = ok ? 'Online no WMS' : naWms ? 'Sessão do WMS expirou' : 'Fora do WMS';
+    $('stOn').title = ok ? 'Conectado ao WMS com o seu login' : 'Abra o WMS e faça login para as automações funcionarem';
   }
-  async function rodar(obterArquivos) {
-    var go = $('go'); go.disabled = true; go.textContent = '⏳ Trabalhando…';
-    try {
-      var brutos = await obterArquivos();
-      var r = await processarOnHand(brutos, aviso);
-      aviso('✅ Pronto! A planilha foi baixada.', 100);
-      baixarBlob(r.blob, r.nome); if (r.blobLotes) setTimeout(function () { baixarBlob(r.blobLotes, r.nomeLotes); }, 800); mostrarResultado(r);
-    } catch (e) { aviso('❌ ' + e.message, null); log('❌ ' + e.message, 'er'); }
-    go.disabled = false; go.textContent = '📥 Baixar On-Hand';
+  checarConexao(); setInterval(checarConexao, 120000);
+  (function () {
+    var em = ''; try { em = meuEmailWms() || prEmailAuto() || ''; } catch (e) { em = ''; }
+    var nm = String(em).split('@')[0].replace(/[._-]+/g, ' ').trim(), ini = nm.split(' ').filter(Boolean).map(function (x) { return x[0]; }).join('').slice(0, 2).toUpperCase() || 'QS';
+    $('avatar').textContent = ini; $('avatar').title = em || 'Usuário do WMS';
+    var pn = nm ? nm.split(' ')[0] : ''; pn = pn ? pn[0].toUpperCase() + pn.slice(1) : '';
+    var h = new Date().getHours(); $('inOla').textContent = (h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite') + (pn ? ', ' + pn : '') + '! 👋';
+  })();
+
+  /* ---------- Início ---------- */
+  function inPintar() {
+    if (!$('inAutos')) return;
+    var autos = []; MENU.forEach(function (g) { g.itens.forEach(function (it) { var b = raiz.querySelector('.mi[data-v="' + it.v + '"]'); if (it.d && VISTAS.indexOf(it.v) >= 0 && b && b.style.display !== 'none') autos.push({ it: it, sec: g.sec }); }); });
+    var hoje = new Date().toDateString(), hj = ATV.filter(function (x) { return new Date(x.h).toDateString() === hoje && (!caLimpoEm || x.h > caLimpoEm); });
+    var c = { ok: 0, er: 0 }; hj.forEach(function (x) { if (x.s === 'ok') c.ok++; if (x.s === 'er') c.er++; });
+    function kp(ic, v, l, d) { return '<div class="k' + (d ? ' d' : '') + '"><span class="k-ico ci-' + ic + '">' + svg(ic) + '</span><div class="k-t"><b>' + v + '</b><span>' + l + '</span></div></div>'; }
+    $('inKpis').innerHTML = kp('grafico', autos.length, 'automações disponíveis') + kp('lista', hj.length, 'atividades hoje') + kp('ok', c.ok, 'concluídas hoje') + kp('erro', c.er, 'com erro hoje', c.er > 0);
+    $('inOlaT').textContent = autos.length + ' automações prontas pra usar' + (c.ok ? ' · ' + c.ok + ' concluída(s) hoje' : '') + '. Clique em uma pra começar.';
+    $('inAutos').innerHTML = autos.map(function (a) {
+      var ult = ATV.filter(function (x) { return x.a === a.it.n && x.s !== 'in'; })[0];
+      var bd = ult ? '<span class="badge ' + ult.s + '" title="' + escH(ult.m) + '">' + ST_NOME[ult.s] + ' · ' + new Date(ult.h).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + '</span>' : '<span class="badge in">Disponível</span>';
+      return '<div class="auto" data-ir="' + a.it.v + '"><div class="a-top"><span class="a-ico">' + svg(a.it.i) + '</span><div><small>' + a.sec + '</small><b>' + a.it.n + '</b></div></div><p>' + a.it.d + '</p><div class="a-pe">' + bd + '<button class="a-go">Abrir →</button></div></div>';
+    }).join('');
+    [].forEach.call($('inAutos').querySelectorAll('[data-ir]'), function (el) { el.onclick = function () { irPara(el.dataset.ir); }; });
+    var stl = function (on, nome, info) { return '<div class="stl"><i class="' + (on ? 'ok' : 'of') + '"></i><span>' + nome + '</span><small>' + (info || (on ? 'Ligado' : 'Desligado')) + '</small></div>'; };
+    var quando = function (t) { return t ? 'Ligado · ' + new Date(t).toLocaleString('pt-BR').slice(0, 17) : 'Ligado'; };
+    $('inStatus').innerHTML = SUP ? (
+      stl(cfg.ctOn, 'Coleta automática do time', cfg.ctOn ? (cfg.ctEm ? 'Conectada · ' + new Date(cfg.ctEm).toLocaleString('pt-BR').slice(0, 17) : 'Conectada') : 'Não conectada (Configurações)') +
+      stl(cfg.qiOn, 'Alerta de idle no Qualito') + stl(cfg.qrAuto, 'Relatório da Qualidade 00:00') + stl(cfg.irAuto, 'Fechamento de idle 00:00') +
+      stl(cfg.isAuto || cfg.isAutoR, 'Idle semanal (domingo)', cfg.isAuto || cfg.isAutoR ? (cfg.isAuto ? 'Geral' : '') + (cfg.isAuto && cfg.isAutoR ? ' + ' : '') + (cfg.isAutoR ? 'Returns' : '') : '') +
+      stl(cfg.lkAuto, 'Dashboard de idle (planilha)', cfg.lkAuto ? quando(cfg.lkEm) : '') + stl(cfg.prodAuto, 'Produtividade → planilha', cfg.prodAuto ? (cfg.prodUlt ? 'Ligado · última ' + cfg.prodUlt : 'Ligado') : '')
+    ) : '<div class="dica" style="margin-top:0">Este painel não roda nada sozinho: tudo acontece quando você clica.</div>';
+    var rec = ATV.filter(function (x) { return !caLimpoEm || x.h > caLimpoEm; }).slice(0, 8);
+    $('inRecentes').innerHTML = rec.length ? rec.map(function (x) { return '<div class="rec"><time>' + new Date(x.h).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + '</time><div class="rm"><b>' + escH(x.a) + '</b>' + escH(x.m) + '</div><span class="badge ' + x.s + '">' + ST_NOME[x.s] + '</span></div>'; }).join('') : '<div class="dica" style="margin-top:0">Nada ainda hoje. O que você rodar aparece aqui.</div>';
   }
-  $('go').onclick = function () {
-    log('Iniciando o download do On-Hand…');
-    rodar(async function () { var a = await exportarRC(ONHAND, 86, aviso); log('📥 Baixado: ' + a.nome + ' (' + fmt(Math.round(a.dados.length / 1024)) + ' KB)'); return [a]; });
+  $('inAjuda').onclick = function () { irPara('ajuda'); };
+
+  /* ---------- Ajuda ---------- */
+  var AJUDA = {
+    cub: ['Abra o painel com o WMS aberto.', 'Clique em “Montar lotes”: o painel puxa o backlog do BRFPE1 no Cubiscan.', 'A planilha baixa sozinha, com as ruas separadas por cor.', 'Se preferir, arraste o CSV do Cubiscan no quadro “Ou use o CSV baixado”.'],
+    rt: ['No WMS, abra Rack Transfer → Create e carregue a lista de SKUs.', 'Clique em “Ajustar tudo”: todos ficam com 1 unidade.', 'Se algum SKU der aviso, o painel pergunta antes de remover.', 'Confira e clique em Confirm Task no WMS.'],
+    nw: ['Cole os SKUs (um por linha) ou arraste uma planilha.', 'Clique em Buscar: o painel consulta o Net Weight no WMS.', 'Baixe a planilha com os pesos.'],
+    aloc: ['Cadastre o seu pessoal em “Meu pessoal”.', 'Ligue o tempo real para ver onde cada pessoa está.', 'Use Idle calculado, Idle semanal e os relatórios para acompanhar o time.', 'Os envios automáticos (Qualito e dashboard) ficam no fim da tela.'],
+    ret: ['Escolha o período.', 'Clique para puxar as avaliações de devolução do WMS.', 'Copie as linhas novas e cole na base.'],
+    retme: ['Abra a tela: as suas avaliações de hoje aparecem sozinhas.', 'Use a busca para ver as de outra pessoa.', 'Copie e cole na planilha.'],
+    etq: ['Escolha o tipo e o tamanho da etiqueta.', 'Digite os códigos (um por linha) e a quantidade.', 'Clique em Imprimir: abre a impressão do Chrome.'],
+    config: ['Cole a chave do time e clique em Conectar (uma vez só).', 'Depois disso o painel coleta sozinho enquanto o WMS estiver aberto.']
   };
-  $('denovo').onclick = function () { if (ultimo) { baixarBlob(ultimo.blob, ultimo.nome); if (ultimo.blobLotes) setTimeout(function () { baixarBlob(ultimo.blobLotes, ultimo.nomeLotes); }, 800); } };
+  $('ajLista').innerHTML = VISTAS.filter(function (v) { return AJUDA[v] && v !== 'ajuda'; }).map(function (v) {
+    return '<div class="aj"><h4>' + svg(CAT[v].it.i) + nomeVista(v) + '</h4><ol>' + AJUDA[v].map(function (p) { return '<li>' + escH(p) + '</li>'; }).join('') + '</ol></div>';
+  }).join('') + '<div class="aj"><h4>' + svg('lista') + 'Central de atividades</h4><ol><li>Fica no rodapé de todas as telas.</li><li>Verde = concluído, amarelo = atenção, vermelho = erro.</li><li>Clique na barra para ver o histórico completo.</li></ol></div>';
+  $('ajVersao').innerHTML = '<b>' + NOME + ' v' + VERSAO + '</b>' + (temApp ? ' · ' + (String(window[G.app]).indexOf('ext-') === 0 ? 'extensão ' + String(window[G.app]).slice(4) : 'app conectado') : ' · sem extensão') + '<br>Roda com o seu login do WMS. Atualizações: <a href="' + SITE + '" target="_blank">' + SITE.replace('https://', '') + '</a>';
 
-  /* ===================== PUXAR RELATÓRIOS (Consumíveis, Picking, Checking) ===================== */
-  var RELATORIOS = [
-    { id: 'cons', nome: 'Consumíveis (Outbound Consumable List)', arq: 'Consumiveis', tipo: 715,
-      extra: function (de, ate) { return { taskType: 715, module: 2, timeRange: 0, time_from: de, time_to: ate, date_reference: 2, status_list: [8] }; } },
-    { id: 'pick', nome: 'Picking Task (Sub-Picking)', arq: 'Picking Task', tipo: 1050,
-      extra: function (de, ate) { return { timeRange: 0, module: 2, taskType: 1050, status_list: [-1], picking_type: [-1], time_from: de, time_to: ate }; } },
-    { id: 'chk', nome: 'Checking Task', arq: 'Checking Task', tipo: 704,
-      extra: function (de, ate) { return { timeRange: 0, module: 2, taskType: 704, status_list: [-1], time_from: de, time_to: ate }; } }
-  ];
+  irPara('inicio');
+
+
   function isoDia(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function diaLocal(iso, fim) { var p = iso.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2], fim ? 23 : 0, fim ? 59 : 0, fim ? 59 : 0); }
   function ddmm(iso) { var p = iso.split('-'); return p[2] + '-' + p[1]; }
-  function relAviso(t, pct) { $('rProg').classList.add('on'); $('rSt').textContent = t; if (pct != null) $('rBarra').style.width = Math.min(100, pct) + '%'; $('pilSt').textContent = '· ' + t; }
-  function relAtalho(dias) {
-    var hoje = new Date(), de = new Date(), ate = new Date();
-    if (dias === 0) { de = hoje; ate = hoje; }
-    else if (dias === 1) { de.setDate(hoje.getDate() - 1); ate.setDate(hoje.getDate() - 1); }
-    else { de.setDate(hoje.getDate() - dias); ate.setDate(hoje.getDate() - 1); }
-    $('relDe').value = isoDia(de); $('relAte').value = isoDia(ate);
-  }
-  $('relLista').innerHTML = RELATORIOS.map(function (r) {
-    return '<label class="ck" style="display:block;margin:8px 0"><input type="checkbox" data-rel="' + r.id + '"' + (cfg['rel_' + r.id] === false ? '' : ' checked') + '> ' + escH(r.nome) + '</label>';
-  }).join('');
-  [].forEach.call(raiz.querySelectorAll('[data-rel]'), function (c) { c.onchange = function () { cfg['rel_' + c.dataset.rel] = c.checked; salvarCfg(); }; });
-  [].forEach.call(raiz.querySelectorAll('[data-rd]'), function (b) { b.onclick = function () { relAtalho(+b.dataset.rd); }; });
-  relAtalho(1);
-  var relFeitos = [];
-  function relMostrarFeitos() {
-    var box = $('relFeitos'); box.innerHTML = '';
-    if (!relFeitos.length) { box.textContent = 'Nenhum ainda.'; return; }
-    relFeitos.forEach(function (f) {
-      var b = document.createElement('button'); b.className = 'btn l'; b.style.margin = '4px 6px 4px 0';
-      b.textContent = '⬇️ ' + f.nome + (f.linhas != null ? ' (' + fmt(f.linhas) + ' linhas)' : ''); b.onclick = function () { baixarBlob(f.blob, f.nome); };
-      box.appendChild(b);
-    });
-  }
-  $('relGo').onclick = async function () {
-    var de = $('relDe').value, ate = $('relAte').value || de;
-    if (!de) return relAviso('❌ Escolha a data.', null);
-    if (ate < de) return relAviso('❌ A data "Até" está antes da "De".', null);
-    var escolhidos = RELATORIOS.filter(function (r) { var c = raiz.querySelector('[data-rel=' + r.id + ']'); return c && c.checked; });
-    if (!escolhidos.length) return relAviso('❌ Marque pelo menos um relatório.', null);
-    var tFrom = Math.floor(diaLocal(de).getTime() / 1000), tTo = Math.floor(diaLocal(ate, true).getTime() / 1000);
-    var periodo = de === ate ? ddmm(de) : ddmm(de) + ' a ' + ddmm(ate);
-    var b = $('relGo'); b.disabled = true; b.textContent = '⏳ Trabalhando…';
-    var ok = 0, erros = [];
-    for (var i = 0; i < escolhidos.length; i++) {
-      var r = escolhidos[i], pre = '(' + (i + 1) + '/' + escolhidos.length + ') ' + r.arq + ': ';
-      try {
-        log('Puxando ' + r.nome + ' de ' + periodo + '…');
-        var corpo = { export_module: 2, task_type: r.tipo, extra_data: JSON.stringify(r.extra(tFrom, tTo)) };
-        var a = await exportarRC(corpo, r.tipo, function (t, pct) { relAviso(pre + t, pct); });
-        relAviso(pre + 'Montando a planilha…', 70);
-        var nome = r.arq + ' PE ' + periodo + '.xlsx', blob, linhas = null;
-        try {
-          var arqs = await lerArquivo(a.nome, a.dados);
-          if (!arqs.length) throw new Error('vazio');
-          var u = unificar(arqs, false); linhas = u.linhas.length;
-          blob = await gerarXLSX([{ nome: r.arq, cab: u.cab, linhas: u.linhas }]);
-        } catch (e2) {   // não conseguiu abrir: entrega o arquivo original do WMS
-          nome = r.arq + ' PE ' + periodo + (a.nome.match(/\.[a-z]+$/i) || ['.zip'])[0];
-          blob = new Blob([a.dados]);
-          log('⚠️ ' + r.arq + ': não consegui converter, baixando o arquivo original do WMS.', 'er');
-        }
-        baixarBlob(blob, nome);
-        relFeitos.unshift({ nome: nome, blob: blob, linhas: linhas }); relMostrarFeitos();
-        log('✅ ' + nome + (linhas != null ? ' — ' + fmt(linhas) + ' linhas' : ''), 'ok');
-        ok++;
-      } catch (e) { erros.push(r.arq + ': ' + e.message); log('❌ ' + r.arq + ': ' + e.message, 'er'); }
-    }
-    relAviso(erros.length ? '⚠️ ' + ok + ' baixado(s). Erro em: ' + erros.join(' | ') : '✅ Pronto! ' + ok + ' relatório(s) baixado(s).', erros.length ? null : 100);
-    b.disabled = false; b.textContent = '📥 Puxar relatórios';
-  };
 
   /* ===================== NET WEIGHT (sku_detail do WMS) ===================== */
   var nwBlob = null, nwNome = '';
@@ -1247,11 +1408,13 @@
     return Object.keys(out).map(function (k) { return out[k]; });
   }
   function menorV(a, b) { a = a.split('.').map(Number); b = b.split('.').map(Number); for (var i = 0; i < 3; i++) { if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) < (b[i] || 0); } return false; }
-  function prMsg(id, t, tipo) { var e = $(id); e.className = 'est on ' + tipo; e.textContent = t; }
 
+  var PR_NADA = document.createElement('div'); function prE(id) { return $(id) || PR_NADA; }
+  function prNota(t, tipo) { log(t, tipo === 'er' ? 'er' : 'ok'); }
+  // a tela de Produtividade saiu; o envio automático pra planilha (ligado pela configuração do time) continua
   async function prCiclo(dia) {
     if (prRodando) return; prRodando = true;
-    $('prAgora').disabled = $('prDiaGo').disabled = true;
+    
     try {
       if (!cfg.prodUrl || !cfg.prodTok) throw new Error('Preencha o link do app da planilha e o token (quadro da direita) e clique Salvar.');
       var agora = Date.now(), feitas = cfg.prodFeitas || {}, inicios = [];
@@ -1262,7 +1425,7 @@
       }
       var jobs = []; inicios.forEach(function (t) { PROD_TIPOS.forEach(function (tp) { jobs.push({ t: t, tipo: tp }); }); });
       var linhas = [], horas = [], feitos = 0, ix = 0, contAtual = {};
-      $('prProg').classList.add('on');
+      prE('prProg').classList.add('on');
       async function trab() {
         while (ix < jobs.length) {
           var jb = jobs[ix++], d = new Date(jb.t), dTxt = diaTxt(d), hr = d.getHours();
@@ -1271,65 +1434,38 @@
           pessoas.forEach(function (p) { linhas.push([dTxt, hr, jb.tipo.nome, String(p.staff_email || '').toLowerCase(), p.local_staff_name || p.staff_name || '', Number(p.sum_count) || 0, Number(p.man_hour) || 0]); });
           if (agora - jb.t < H) contAtual[jb.tipo.nome] = pessoas.length;
           feitos++;
-          $('prBarra').style.width = Math.round(100 * feitos / jobs.length) + '%';
-          $('prSt').textContent = 'Lendo o WMS: ' + feitos + ' de ' + jobs.length + ' (hora × processo)…';
+          prE('prBarra').style.width = Math.round(100 * feitos / jobs.length) + '%';
+          prE('prSt').textContent = 'Lendo o WMS: ' + feitos + ' de ' + jobs.length + ' (hora × processo)…';
         }
       }
       await Promise.all([trab(), trab(), trab()]);
-      $('prSt').textContent = 'Mandando ' + fmt(linhas.length) + ' linhas pra planilha…';
+      prE('prSt').textContent = 'Mandando ' + fmt(linhas.length) + ' linhas pra planilha…';
       var conf = await prEnviar({ horas: horas, linhas: linhas });
       // hora fechada há mais de 15 min não precisa puxar de novo
       inicios.forEach(function (t) { if (agora >= t + H + 15 * 60000) { var d = new Date(t); feitas[diaTxt(d) + ' ' + d.getHours()] = 1; } });
       Object.keys(feitas).forEach(function (k) { if (k < diaTxt(new Date(agora - 3 * 86400000))) delete feitas[k]; });
       cfg.prodFeitas = feitas; cfg.prodUlt = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); salvarCfg();
-      if (contAtual.Picking !== undefined) $('prK1').textContent = fmt(contAtual.Picking);
-      if (contAtual.Checking !== undefined) $('prK2').textContent = fmt(contAtual.Checking);
-      $('prK3').textContent = cfg.prodUlt;
-      prMsg('prRes', (conf ? '✅ ' : '📤 ') + (dia ? 'Dia ' + dia.split('-').reverse().join('/') + ': ' : '') + fmt(inicios.length) + ' hora(s) × Picking/Checking, ' + fmt(linhas.length) + ' linhas ' + (conf ? 'gravadas na planilha.' : 'enviadas (confira a aba Log da planilha).'), conf ? 'ok' : 'vai');
+      if (contAtual.Picking !== undefined) prE('prK1').textContent = fmt(contAtual.Picking);
+      if (contAtual.Checking !== undefined) prE('prK2').textContent = fmt(contAtual.Checking);
+      prE('prK3').textContent = cfg.prodUlt;
+      prNota( (conf ? '✅ ' : '📤 ') + (dia ? 'Dia ' + dia.split('-').reverse().join('/') + ': ' : '') + fmt(inicios.length) + ' hora(s) × Picking/Checking, ' + fmt(linhas.length) + ' linhas ' + (conf ? 'gravadas na planilha.' : 'enviadas (confira a aba Log da planilha).'), conf ? 'ok' : 'vai');
       $('pilSt').textContent = cfg.prodAuto ? '· produtividade ' + cfg.prodUlt : '';
       log('📈 Produtividade: ' + inicios.length + ' h, ' + linhas.length + ' linhas → planilha', 'ok');
       if (cfg.prodRet !== false) {   // avaliações de Returns (QC) → aba Returns da planilha (por turno)
         try {
-          $('prSt').textContent = 'Lendo as avaliações de Returns…';
+          prE('prSt').textContent = 'Lendo as avaliações de Returns…';
           var qcs = await prReturnsQC(dia);
           if (qcs.length) { await prEnviar({ returns: qcs }); log('↩️ Returns: ' + qcs.length + ' avaliações → planilha', 'ok'); }
         } catch (e2) { log('↩️ Returns: ' + e2.message, 'er'); }
       }
     } catch (e) {
-      prMsg('prRes', '❌ ' + e.message, 'er'); $('pilSt').textContent = '· produtividade: erro'; log('📈 Produtividade: ' + e.message, 'er');
+      prNota( '❌ ' + e.message, 'er'); $('pilSt').textContent = '· produtividade: erro'; log('📈 Produtividade: ' + e.message, 'er');
     } finally {
-      prRodando = false; $('prAgora').disabled = $('prDiaGo').disabled = false;
-      $('prProg').classList.remove('on'); $('prBarra').style.width = '0';
+      prRodando = false; 
+      prE('prProg').classList.remove('on'); prE('prBarra').style.width = '0';
     }
   }
-  function prPintarAuto() {
-    var b = $('prAuto'); b.textContent = cfg.prodAuto ? '⏸️ Automático LIGADO — clique para desligar' : '▶️ Ligar automático'; b.classList.toggle('off', !!cfg.prodAuto);
-  }
-  $('prUrl').value = cfg.prodUrl || ''; $('prTok').value = cfg.prodTok || ''; $('prEmail').value = prEmailAuto();
-  $('prRet').checked = cfg.prodRet !== false; $('prRet').onchange = function () { cfg.prodRet = this.checked; salvarCfg(); };
-  $('prMin').value = String(cfg.prodMin || 10); $('prK3').textContent = cfg.prodUlt || '—';
-  var ontem = new Date(Date.now() - 86400000); $('prDia').value = diaTxt(ontem);
-  $('prSalvar').onclick = function () {
-    var u = $('prUrl').value.trim() || PROD_URL_PADRAO;
-    if (u && !/^https:\/\/script\.google\.com\/.+\/exec$/.test(u)) { prMsg('prCx', 'O link tem que começar com https://script.google.com/ e terminar em /exec (é o "URL do app da Web" da implantação).', 'er'); return; }
-    cfg.prodUrl = u; cfg.prodTok = $('prTok').value.trim(); cfg.prodEmail = $('prEmail').value.trim().toLowerCase(); salvarCfg();
-    prMsg('prCx', 'Salvo! Agora clique em 🧪 Testar envio.', 'ok');
-  };
-  $('prTeste').onclick = async function () {
-    $('prSalvar').onclick(); if (!cfg.prodUrl) return;
-    prMsg('prCx', 'Enviando teste…', 'vai');
-    try { var conf = await prEnviar({ teste: true }); prMsg('prCx', conf ? '✅ Planilha conectada! Pode ligar o automático.' : '📤 Teste enviado. Abra a aba Log da planilha: se apareceu "TESTE — Painel Qualidade conectado", está tudo certo.', conf ? 'ok' : 'vai'); }
-    catch (e) { prMsg('prCx', '❌ ' + e.message, 'er'); }
-  };
-  $('prMin').onchange = function () { cfg.prodMin = +this.value || 10; salvarCfg(); prProx = Date.now() + cfg.prodMin * 60000; };
-  $('prAgora').onclick = function () { prCiclo(); };
-  $('prDiaGo').onclick = function () { if ($('prDia').value) prCiclo($('prDia').value); };
-  $('prAuto').onclick = function () {
-    cfg.prodAuto = !cfg.prodAuto; salvarCfg(); prPintarAuto();
-    if (cfg.prodAuto) { prProx = 0; prTique(); } else $('pilSt').textContent = '';
-  };
   function prTique() { if (SUP && cfg.prodAuto && !prRodando && Date.now() >= prProx && (location.hostname.indexOf('wms.') === 0 || window.__PAINEL_TESTE__)) { prProx = Date.now() + (cfg.prodMin || 10) * 60000; prCiclo(); } }
-  prPintarAuto();
   setInterval(prTique, 30000);
   if (SUP && cfg.prodAuto) setTimeout(prTique, 15000);
 
@@ -3363,20 +3499,6 @@
     for (var k = 0; k < pdfs.length; k++) { imprimirPdf(pdfs[k].blob); if (k < pdfs.length - 1) await esperar(2500); }
   };
 
-  function usarArquivos(lista) {
-    var fs = [].filter.call(lista, function (f) { return /\.(zip|csv|xlsx)$/i.test(f.name); });
-    if (!fs.length) return log('⚠️ Escolha arquivos .zip, .csv ou .xlsx', 'er');
-    log('Usando ' + fs.length + ' arquivo(s) escolhido(s)…');
-    rodar(function () { return Promise.all(fs.map(function (f) { return f.arrayBuffer().then(function (b) { return { nome: f.name, dados: new Uint8Array(b) }; }); })); });
-  }
-  var drop = $('drop');
-  drop.onclick = function () { $('arq').click(); };
-  $('arq').onchange = function (e) { usarArquivos(e.target.files); e.target.value = ''; };
-  ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('hv'); }); });
-  ['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('hv'); }); });
-  drop.addEventListener('drop', function (e) { usarArquivos(e.dataTransfer.files); });
-
-
   /* ---------- Tela do Cubiscan ---------- */
   var cubUlt = null, noCub = naPaginaCubiscan();
   $('cmin').value = cfg.cubMin; $('cmax').value = cfg.cubMax;
@@ -3659,62 +3781,5 @@
   };
 
 
-  /* ---------- Start do turno ---------- */
-  var EOS_URL = 'https://script.google.com/a/macros/shopee.com/s/AKfycbz5FswTU34sEJjI4ZRozlVOP5nBcJsoo6UpUlmZBPEEqiXb9TfrdQQSZswAYnRT1iwm/exec';
-  var MODELO_PADRAO = '{saudacao}!\nSegue Start de turno {turno} FPE - Qualidade - {data}\n🔹 DDSMA: \n🔹 DDQA: \n🔹 HC\'s:\n{hcs}\n🔹Folga DSR: {folga}\n🔹 Auditorias:\n🔹 Treinamento:\n🔹 RR Reclamações:\nWemesson:\n🔹 Returns:\nDaniel\nBaklog: {backlog}\n🔹 Verificação de Cubagem: \n🔹 Recursos disponíveis:\nPDA: 9\nComputadores: 5\nScaner: 7\nRádio: 2\n🔹 Observações:';
-  function hojeTxt() { var d = new Date(); return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getFullYear()).slice(2); }
-  function saudacao() { var h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; }
-  function turnoAgora() { var h = new Date().getHours(); return h >= 6 && h < 14 ? 'T1' : h >= 14 && h < 22 ? 'T2' : 'T3'; }
-  function montarStart() {
-    var m = cfg.startModelo || MODELO_PADRAO, v = {
-      saudacao: saudacao(), turno: $('sTurno').value, data: $('sData').value, hcs: $('sHcs').value.trim(), folga: $('sFolga').value.trim(),
-      backlog: $('sBack').value === '' ? '' : $('sBack').value };
-    $('sMsg').value = m.replace(/\{(\w+)\}/g, function (a, k) { return k in v ? v[k] : a; });
-  }
-  $('sTurno').value = cfg.startTurno || turnoAgora(); $('sData').value = hojeTxt(); $('sModelo').value = cfg.startModelo || MODELO_PADRAO;
-  ['sTurno', 'sData', 'sBack', 'sHcs', 'sFolga'].forEach(function (id) { $(id).addEventListener('input', montarStart); $(id).addEventListener('change', montarStart); });
-  $('sTurno').addEventListener('change', function () { cfg.startTurno = $('sTurno').value; salvarCfg(); });
-  $('sModelo').addEventListener('input', function () { cfg.startModelo = $('sModelo').value; salvarCfg(); montarStart(); });
-  $('sPadrao').onclick = function () { delete cfg.startModelo; salvarCfg(); $('sModelo').value = MODELO_PADRAO; montarStart(); };
-  $('sCopiar').onclick = function () {
-    var t = $('sMsg').value;
-    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).catch(function () { $('sMsg').select(); document.execCommand('copy'); })
-      .then(function () { $('sOk').textContent = '✅ Copiado! É só colar no grupo.'; setTimeout(function () { $('sOk').textContent = ''; }, 3000); });
-  };
-  var startPuxado = false;
-  async function puxarBacklog() {
-    var b = $('sPuxar');
-    if (!temApp) { window.open(EOS_URL, '_blank'); $('sLhs').textContent = 'Pelo favorito não dá para ler o EOS daqui: veja as LHs em "Registro de Tratativas" e digite o backlog. (Com o app Painel Qualidade isso é automático.)'; return; }
-    b.disabled = true; b.textContent = '⏳ Puxando…'; $('sLhs').textContent = 'Lendo as LHs do EOS em segundo plano…';
-    try {
-      var r = await ponte('eosBacklog', {});
-      var lhs = r.lhs || [], soma = lhs.reduce(function (s2, x) { return s2 + (x.saldo || 0); }, 0), comSaldo = lhs.filter(function (x) { return x.saldo; });
-      $('sBack').value = soma; montarStart(); startPuxado = true;
-      $('sLhs').innerHTML = lhs.length ? (comSaldo.length ? comSaldo.map(function (x) { return '• ' + escH(x.lh) + ': <b>' + fmt(x.saldo) + '</b>'; }).join('<br>') : 'Todas as ' + lhs.length + ' LHs estão com saldo 0.') + '<br><small>Atualizado às ' + new Date().toLocaleTimeString('pt-BR').slice(0, 5) + '</small>' : 'Nenhuma LH na lista.';
-      log('🌅 Start: backlog ' + soma + ' (' + lhs.length + ' LHs, ' + comSaldo.length + ' com saldo).', 'ok');
-    } catch (e) {
-      var msg = /desconhecida/i.test(e.message) ? 'Seu app está desatualizado: baixe o PainelQualidade.exe de novo em dpaixao.site/qualidade.' : e.message;
-      $('sLhs').textContent = '❌ ' + msg; log('❌ Start: ' + msg, 'er');
-    }
-    b.disabled = false; b.textContent = '📥 Puxar do EOS';
-  }
-  $('sPuxar').onclick = puxarBacklog;
-  raiz.querySelector('.mi[data-v=start]').addEventListener('click', function () { $('sData').value = hojeTxt(); montarStart(); if (temApp && !startPuxado) puxarBacklog(); });
-  montarStart();
-
-  $('ohLotes').checked = cfg.ohLotes !== false; $('ohMax').value = cfg.ohMax || 230;
-  $('ohLotes').onchange = function () { cfg.ohLotes = $('ohLotes').checked; salvarCfg(); };
-  $('ohMax').onchange = function () { cfg.ohMax = Math.max(10, +$('ohMax').value || 230); $('ohMax').value = cfg.ohMax; salvarCfg(); };
-
-  function preencherCfg() { $('zonas').value = cfg.zonas.join('\n'); $('dup').checked = !!cfg.dup; $('zres').innerHTML = cfg.zonas.map(function (z) { return '<div class="zr"><b>—</b>' + escH(z) + '</div>'; }).join(''); }
-  $('salvar').onclick = function () {
-    cfg.zonas = $('zonas').value.split('\n').map(function (s) { return s.trim().toUpperCase(); }).filter(Boolean); cfg.dup = $('dup').checked; salvarCfg(); preencherCfg();
-    $('msg').textContent = 'Salvo!'; setTimeout(function () { $('msg').textContent = ''; }, 2000);
-  };
-  $('padrao').onclick = function () { cfg.zonas = ZONAS_PADRAO.slice(); cfg.dup = true; salvarCfg(); preencherCfg(); };
-  preencherCfg();
-
-  if (location.hostname.indexOf('wms.') !== 0 && !naPaginaCubiscan() && !window.__PAINEL_TESTE__) log('⚠️ Abra o painel com o WMS aberto para baixar direto. Arrastar arquivo funciona em qualquer lugar.', 'er');
-  log('Painel v' + VERSAO + ' pronto.');
   if (window.__PAINEL_TESTE__) window.__PAINEL_TESTE__ = { processarOnHand: processarOnHand, lerArquivo: lerArquivo, processarCubiscan: processarCubiscan, montarLotes: montarLotes };
 })();
