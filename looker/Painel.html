@@ -192,7 +192,7 @@ function alertaErro(e) { var d = document.createElement('div'); d.className = 'm
 function desenhar() {
   var S = D.semanas.filter(function (s) { return s.k === est.sem; })[0] || D.semanas[0], iS = D.semanas.indexOf(S), A = D.semanas[iS + 1] || null;
   var todasRows = filtrar(S.k, ''), rows = est.dia ? filtrar(S.k, est.dia) : todasRows;
-  var ps = porPessoa(rows).sort(function (a, b) { return b.idle - a.idle; });
+  var ps = porPessoa(rows).sort(function (a, b) { return b.p - a.p || b.idle - a.idle; });
   var aprov = aproveitamento(ps), mIdle = aprov == null ? null : 1 - aprov;
   var psA = A ? porPessoa(filtrar(A.k, '')) : [], aprA = aproveitamento(psA), mapaA = {}; psA.forEach(function (p) { mapaA[p.lg] = p; });
   var dpp = !est.dia && aprov != null && aprA != null ? (aprov - aprA) * 100 : null;
@@ -238,7 +238,7 @@ function desenhar() {
   var ka = Object.keys(ants).sort(function (a, b) { return ants[b] - ants[a]; }), totA = ka.reduce(function (a, k) { return a + ants[k]; }, 0);
   h += '<div class="card"><h3>🔎 De onde caíram em idle <small>atividade logo antes do IDLE</small></h3><div class="lista">' + (ka.length ? ka.slice(0, 8).map(function (k) { return '<div class="it"><div class="top"><span>' + esc(k) + '</span><span><b>' + hm(ants[k]) + '</b> · ' + Math.round(ants[k] / totA * 100) + '%</span></div><div class="trilho"><div style="width:' + (ants[k] / ants[ka[0]] * 100) + '%"></div></div></div>'; }).join('') : '<div class="vazio">Sem eventos de idle.</div>') + '</div></div>';
 
-  h += '<div class="card"><h3>🏷️ Quem mais ficou em idle <small>clique para filtrar a pessoa</small></h3>' + (ps.length ? ps.slice(0, 8).map(function (p, i) { var cor = ['#F59E0B', '#9CA3AF', '#B45309'][i]; return '<div class="rank" data-pes="' + esc(p.lg) + '"><div class="n" style="' + (cor ? 'background:' + cor + ';color:#fff' : '') + '">' + (i + 1) + '</div><div class="nome">' + esc(p.nome) + '</div><b class="mono">' + hm(p.idle) + '</b><span class="chip ' + classe(p.p) + '">' + pc(p.p) + '</span></div>'; }).join('') : '<div class="vazio">Ninguém nesse filtro.</div>') + '</div>';
+  h += '<div class="card"><h3>🏷️ Maior % de idle <small>ordem por % (meta até 8%) · clique para filtrar a pessoa</small></h3>' + (ps.length ? ps.slice(0, 8).map(function (p, i) { var cor = ['#F59E0B', '#9CA3AF', '#B45309'][i]; return '<div class="rank" data-pes="' + esc(p.lg) + '"><div class="n" style="' + (cor ? 'background:' + cor + ';color:#fff' : '') + '">' + (i + 1) + '</div><div class="nome">' + esc(p.nome) + '</div><b class="mono">' + hm(p.idle) + '</b><span class="chip ' + classe(p.p) + '">' + pc(p.p) + '</span></div>'; }).join('') : '<div class="vazio">Ninguém nesse filtro.</div>') + '</div>';
   h += '</div>';
 
   // hora do dia
@@ -254,7 +254,7 @@ function desenhar() {
   h += '</div></div>';
 
   // por pessoa
-  h += '<div class="card" style="margin-bottom:14px"><h3>👥 Por pessoa <small>' + (est.dia ? 'dia ' + ddmm(est.dia) : 'semana') + ' · aproveitamento = 100% − % idle · dias: minutos em idle (cor = % do dia)</small></h3><div class="rolar"><table><thead><tr><th>PESSOA</th><th class="n">TURNO</th>' + (est.dia ? '<th class="n">SCAN IN</th><th class="n">SCAN OUT</th>' : '<th class="n">DIAS</th>') + '<th class="n">' + (est.esc === 'R' ? 'EM RETURNS' : 'NO CD') + '</th><th class="n">IDLE</th><th class="n">% IDLE</th><th class="n">APROVEIT.</th>' + (est.dia ? '' : '<th class="n">VS SEM. ANT.</th>') + '<th class="n">EV. LONGOS</th><th class="n">MAIOR IDLE</th><th>MAIS CAIU VINDO DE</th>' + (est.dia ? '' : S.dias.map(function (d, i) { return '<th class="n">' + DS[i] + ' ' + ddmm(d) + '</th>'; }).join('')) + '</tr></thead><tbody>';
+  h += '<div class="card" style="margin-bottom:14px"><h3>👥 Por pessoa <small>' + (est.dia ? 'dia ' + ddmm(est.dia) : 'semana') + ' · ordem por % de idle · aproveitamento = 100% − % idle · dias: minutos em idle (cor = % do dia)</small></h3><div class="rolar"><table><thead><tr><th>PESSOA</th><th class="n">TURNO</th>' + (est.dia ? '<th class="n">SCAN IN</th><th class="n">SCAN OUT</th>' : '<th class="n">DIAS</th>') + '<th class="n">' + (est.esc === 'R' ? 'EM RETURNS' : 'NO CD') + '</th><th class="n">IDLE</th><th class="n">% IDLE</th><th class="n">APROVEIT.</th>' + (est.dia ? '' : '<th class="n">VS SEM. ANT.</th>') + '<th class="n">EV. LONGOS</th><th class="n">MAIOR IDLE</th><th>MAIS CAIU VINDO DE</th>' + (est.dia ? '' : S.dias.map(function (d, i) { return '<th class="n">' + DS[i] + ' ' + ddmm(d) + '</th>'; }).join('')) + '</tr></thead><tbody>';
   ps.forEach(function (p) {
     var a = mapaA[p.lg], dd = a ? ((1 - p.p) - (1 - a.p)) * 100 : null, mp = {};
     evs.forEach(function (e) { if (e.lg === p.lg) mp[e.ant] = (mp[e.ant] || 0) + e.min; });

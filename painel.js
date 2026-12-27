@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '1.40.0';
+  var VERSAO = '1.40.1';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   // Dois modos no mesmo código: operação (extensão "Painel Qualidade") e gestão (extensão "Qualidade Sup", carrega com ?modo=sup)
   var SCR = document.currentScript, SUP = /[?&]modo=sup\b/.test((SCR && SCR.src) || '') || window.__painelForcarSup === true;
@@ -2940,7 +2940,7 @@
   }
   function isDesenhar(S) {
     var R = isResumir(S, S.dias), A = S.ant ? isResumir(S, S.ant.dias) : null, sem = S.sem, META = 0.08;
-    var pres = Object.keys(R.P).map(function (k) { return R.P[k]; }).filter(function (x) { return x.dias; }).sort(function (a, b) { return b.idle - a.idle; });
+    var pres = Object.keys(R.P).map(function (k) { return R.P[k]; }).filter(function (x) { return x.dias; }).sort(function (a, b) { return b.p - a.p || b.idle - a.idle; });
     var hoje = isoDia(new Date()), fechada = sem.fim < hoje, ateTxt = fechada ? isDdmm(sem.fim) : isDdmm(hoje) + ' ' + hhmm(Math.floor(Date.now() / 1000));
     var W = 1600, PAD = 24, LH = 38, n = pres.length, H = 64 + 124 + 316 + 16 + 170 + 16 + 74 + Math.max(1, n) * LH + 84;
     var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
@@ -2980,7 +2980,7 @@
     tx('aproveitamento da semana (meta ≥ 92%) · 100% − ' + pc1(mIdle) + ' de idle, média do pessoal', W - PAD - 22, gy + 86, '13px ' + F, 'rgba(255,255,255,.95)', 'right');
     // linha 1: idle por dia | de onde caíram | quem mais ficou
     var cy = gy + 104 + 16, ch = 316, w1 = 560, w2 = 480, w3 = W - 2 * PAD - w1 - w2 - 32, x2 = PAD + w1 + 16, x3 = x2 + w2 + 16;
-    [[PAD, w1, '📅  Aproveitamento por dia', 'meta ≥ 92% · média do pessoal'], [x2, w2, '🔎  De onde caíram em idle', 'atividade logo antes do IDLE'], [x3, w3, '🏷️  Quem mais ficou em idle', 'tempo total na semana']].forEach(function (k) {
+    [[PAD, w1, '📅  Aproveitamento por dia', 'meta ≥ 92% · média do pessoal'], [x2, w2, '🔎  De onde caíram em idle', 'atividade logo antes do IDLE'], [x3, w3, '🏷️  Maior % de idle', 'ordem por % · meta até 8%']].forEach(function (k) {
       rr(k[0], cy, k[1], ch, 12, '#fff', BORDA); tx(k[2], k[0] + 18, cy + 32, 'bold 17px ' + F, TXT); c.font = 'bold 17px ' + F; tx(k[3], k[0] + 26 + c.measureText(k[2]).width, cy + 32, '12px ' + F, SUAVE);
     });
     // barras por dia: aproveitamento do dia = 100% − média do % de idle de quem trabalhou no dia
@@ -3026,7 +3026,7 @@
     if (R.T.hora[pico] > 0) tx('pico: ' + String(pico).padStart(2, '0') + 'h–' + String((pico + 1) % 24).padStart(2, '0') + 'h (' + dur(R.T.hora[pico]) + ')', W - PAD - 18, hy0 + 32, 'bold 13px ' + M, VERM, 'right');
     // tabela por pessoa
     var ty = hy0 + hh + 16; rr(PAD, ty, W - 2 * PAD, H - ty - 64, 12, '#fff', BORDA);
-    tx('👥  Por pessoa', PAD + 18, ty + 32, 'bold 17px ' + F, TXT); tx('ordenado por tempo em idle · aproveitamento = 100% − % idle · dias: minutos em idle (cor = % do dia: verde ≤ 8% · amarelo até 12% · vermelho > 12%)', PAD + 150, ty + 32, '12px ' + F, SUAVE);
+    tx('👥  Por pessoa', PAD + 18, ty + 32, 'bold 17px ' + F, TXT); tx('ordenado por % de idle · aproveitamento = 100% − % idle · dias: minutos em idle (cor = % do dia: verde ≤ 8% · amarelo até 12% · vermelho > 12%)', PAD + 150, ty + 32, '12px ' + F, SUAVE);
     var cols = [['PESSOA', 200, 'l'], ['TURNO', 56], ['DIAS', 50], ['IDLE', 80], ['% IDLE', 80], ['APROVEIT.', 86], ['VS SEM. ANT.', 96], ['EV.>' + R.tol + 'M', 70], ['MAIOR IDLE', 136], ['MAIS CAIU VINDO DE', 170, 'l']];
     var x0 = PAD + 14, hy = ty + 64, xs = [], xa = x0; cols.forEach(function (k) { xs.push(xa); xa += k[1]; });
     var dw = (W - PAD - 14 - xa) / 7;
