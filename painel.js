@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '1.39.1';
+  var VERSAO = '1.39.2';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   // Dois modos no mesmo código: operação (extensão "Painel Qualidade") e gestão (extensão "Qualidade Sup", carrega com ?modo=sup)
   var SCR = document.currentScript, SUP = /[?&]modo=sup\b/.test((SCR && SCR.src) || '') || window.__painelForcarSup === true;
@@ -871,7 +871,7 @@
           '<div class="dica" id="isSt">Domingo a sábado (W52 = 20/12 a 26/12). Por pessoa: tempo e % de idle, comparação com a semana anterior, eventos longos, maior idle e de qual atividade caiu em idle. Os dias já fechados ficam guardados, então da segunda vez é rápido. <b>Só Returns</b>: conta cada pessoa só nos dias em que ela fez atividade de Returns, ou seja, qualquer atividade que começa com <b>RI</b>, com a mesma meta de 92%.</div>' +
           '<h4><span class="n">8</span>📊 Base do Looker Studio (Geral e Returns)</h4>' +
           '<div class="prl"><input id="lkUrl" placeholder="Link do app da planilha (https://script.google.com/…/exec)" style="flex:1;min-width:260px"><input id="lkTok" type="password" placeholder="Chave da planilha" style="width:170px"></div>' +
-          '<div class="prl"><input id="lkDash" placeholder="Link do dashboard no Looker Studio" style="flex:1;min-width:260px"><button class="btn" id="lkAbrir">🔗 Abrir dashboard</button></div>' +
+          '<div class="prl"><input id="lkDash" placeholder="Link do dashboard (página do idle)" style="flex:1;min-width:260px"><button class="btn" id="lkAbrir">🔗 Abrir dashboard</button></div>' +
           '<div class="prl"><button class="btn l" id="lkEnviar">⬆️ Atualizar agora (últimas 4 semanas)</button><label class="ck"><input type="checkbox" id="lkAuto"> Atualizar sozinho a cada 1 hora</label></div>' +
           '<div class="dica" id="lkSt">O painel joga na planilha uma linha por pessoa por dia, cada evento de idle e o resumo da semana (Geral e Returns). O Looker lê a planilha: escolhe a semana e vê os dias dela.</div>' +
           '<div class="dica" style="margin-top:6px">Usa o mesmo período e horário do item 2, com <b>todo</b> o pessoal da lista (não só Returns). Baixa uma planilha pronta pra apresentar: <b>Dashboard</b> com indicadores e 4 gráficos, Por pessoa, Por dia, Atividades (em que cada um passou o tempo) e Detalhe com scan in / scan out.</div>' +
@@ -3211,7 +3211,7 @@
   $('lkUrl').onchange = function () { cfg.lkUrl = this.value.trim(); salvarCfg(); };
   $('lkTok').onchange = function () { if (this.value.trim()) { cfg.lkTok = this.value.trim(); this.value = ''; this.placeholder = '•••••• chave salva'; salvarCfg(); } };
   $('lkDash').onchange = function () { cfg.lkDash = this.value.trim(); salvarCfg(); };
-  $('lkAbrir').onclick = function () { if (/^https:\/\/lookerstudio\.google\.com\//.test(cfg.lkDash || '')) window.open(cfg.lkDash, '_blank', 'noopener'); else lkAviso('Coloque o link do dashboard (https://lookerstudio.google.com/…).'); };
+  $('lkAbrir').onclick = function () { if (/^https:\/\/(lookerstudio\.google\.com\/|script\.google\.com\/.+\/exec$)/.test(cfg.lkDash || '')) window.open(cfg.lkDash, '_blank', 'noopener'); else lkAviso('Coloque o link do dashboard.'); };
   $('lkAuto').onchange = function () { cfg.lkAuto = this.checked; salvarCfg(); lkAviso(this.checked ? 'Ligado: a cada 1 hora atualiza a semana atual e a anterior na planilha.' : 'Atualização automática do Looker desligada.'); };
   $('lkEnviar').onclick = async function () {
     var b = this; b.disabled = true; lkRodando = true;
