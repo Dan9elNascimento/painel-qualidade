@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '1.38.0';
+  var VERSAO = '1.39.0';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   // Dois modos no mesmo código: operação (extensão "Painel Qualidade") e gestão (extensão "Qualidade Sup", carrega com ?modo=sup)
   var SCR = document.currentScript, SUP = /[?&]modo=sup\b/.test((SCR && SCR.src) || '') || window.__painelForcarSup === true;
@@ -868,7 +868,12 @@
           '<div class="prl"><button class="btn" id="isVer">🖼️ Gerar e baixar</button><button class="btn l" id="isMandar">📨 Gerar e mandar pro grupo</button><button class="btn" id="isXls" style="display:none">⬇️ Planilha com todos os eventos</button></div>' +
           '<div class="prl"><b style="min-width:120px">Só Returns:</b><button class="btn" id="isVerR">🖼️ Gerar e baixar</button><button class="btn l" id="isMandarR">📨 Gerar e mandar pro grupo</button><button class="btn" id="isXlsR" style="display:none">⬇️ Planilha com os eventos</button></div>' +
           '<div class="prl"><label class="ck"><input type="checkbox" id="isAuto"> Mandar sozinho todo domingo 00:00 a semana que fechou (geral)</label><label class="ck"><input type="checkbox" id="isAutoR"> e também a de Returns</label></div>' +
-          '<div class="dica" id="isSt">Domingo a sábado (W52 = 20/12 a 26/12). Por pessoa: tempo e % de idle, comparação com a semana anterior, eventos longos, maior idle e de qual atividade caiu em idle. Os dias já fechados ficam guardados, então da segunda vez é rápido. <b>Só Returns</b>: conta cada pessoa só nos dias em que ela fez atividade de Returns (RIChecking, RIPutaway…), com a mesma meta de 92%.</div>' +
+          '<div class="dica" id="isSt">Domingo a sábado (W52 = 20/12 a 26/12). Por pessoa: tempo e % de idle, comparação com a semana anterior, eventos longos, maior idle e de qual atividade caiu em idle. Os dias já fechados ficam guardados, então da segunda vez é rápido. <b>Só Returns</b>: conta cada pessoa só nos dias em que ela fez atividade de Returns, ou seja, qualquer atividade que começa com <b>RI</b>, com a mesma meta de 92%.</div>' +
+          '<h4><span class="n">8</span>📊 Base do Looker Studio (Geral e Returns)</h4>' +
+          '<div class="prl"><input id="lkUrl" placeholder="Link do app da planilha (https://script.google.com/…/exec)" style="flex:1;min-width:260px"><input id="lkTok" type="password" placeholder="Chave da planilha" style="width:170px"></div>' +
+          '<div class="prl"><input id="lkDash" placeholder="Link do dashboard no Looker Studio" style="flex:1;min-width:260px"><button class="btn" id="lkAbrir">🔗 Abrir dashboard</button></div>' +
+          '<div class="prl"><button class="btn l" id="lkEnviar">⬆️ Atualizar agora (últimas 4 semanas)</button><label class="ck"><input type="checkbox" id="lkAuto"> Atualizar sozinho a cada 1 hora</label></div>' +
+          '<div class="dica" id="lkSt">O painel joga na planilha uma linha por pessoa por dia, cada evento de idle e o resumo da semana (Geral e Returns). O Looker lê a planilha: escolhe a semana e vê os dias dela.</div>' +
           '<div class="dica" style="margin-top:6px">Usa o mesmo período e horário do item 2, com <b>todo</b> o pessoal da lista (não só Returns). Baixa uma planilha pronta pra apresentar: <b>Dashboard</b> com indicadores e 4 gráficos, Por pessoa, Por dia, Atividades (em que cada um passou o tempo) e Detalhe com scan in / scan out.</div>' +
           '<div class="dica">Idle calculado = tempo em IDLE ÷ (tempo no CD − break), contando <b>só as pessoas nos dias em que fizeram avaliação de Returns (QC)</b> dentro do horário. Meta: idle até 8% (aproveitamento ≥ 92%). Scan in / scan out e alocação vêm do Staff Tracking do WMS.</div>' +
         '</div>' +
@@ -2577,15 +2582,17 @@
     cfg.isAuto = !!c.semanal;
     if (!!c.semanalR && !cfg.isAutoR && !cfg.isUltR) { var y8 = new Date(); y8.setDate(y8.getDate() - 7); cfg.isUltR = isSemana(y8).chave; }
     cfg.isAutoR = !!c.semanalR;
+    if (c.looker && c.looker.url) { cfg.lkUrl = c.looker.url; if (c.looker.tok) cfg.lkTok = c.looker.tok; if (c.looker.dash) cfg.lkDash = c.looker.dash; cfg.lkAuto = !!c.looker.auto; }
     if (c.prodTok) cfg.prodTok = c.prodTok;
     cfg.prodAuto = !!c.produtividade && !!cfg.prodTok;
     cfg.ctVersao = c.versao || 0; cfg.ctEm = Date.now(); salvarCfg();
     alPessTela(); retCfgCarregar();
+    if ($('lkUrl')) { $('lkUrl').value = cfg.lkUrl || ''; $('lkDash').value = cfg.lkDash || ''; $('lkAuto').checked = !!cfg.lkAuto; }
     $('qiOn').checked = !!cfg.qiOn; $('qiTol').value = cfg.qiTol || 3; $('qiUrl').value = cfg.qiUrl || ''; $('irAuto').checked = !!cfg.irAuto; $('qrAuto').checked = !!cfg.qrAuto; $('isAuto').checked = !!cfg.isAuto; if ($('isAutoR')) $('isAutoR').checked = !!cfg.isAutoR;
   }
   function ctTela(msg) {
     $('ctOn').checked = !!cfg.ctOn;
-    var liga = [cfg.qiOn ? 'alertas de idle' : '', cfg.irAuto ? 'fechamento de idle 00:00' : '', cfg.qrAuto ? 'relatório da Qualidade 00:00' : '', cfg.isAuto ? 'idle semanal (domingo)' : '', cfg.prodAuto ? 'produtividade' : ''].filter(Boolean).join(', ');
+    var liga = [cfg.qiOn ? 'alertas de idle' : '', cfg.irAuto ? 'fechamento de idle 00:00' : '', cfg.qrAuto ? 'relatório da Qualidade 00:00' : '', cfg.isAuto ? 'idle semanal (domingo)' : '', cfg.lkAuto ? 'base do Looker (1 h)' : '', cfg.prodAuto ? 'produtividade' : ''].filter(Boolean).join(', ');
  var htm = (msg ? msg + '<br>' : '') + (cfg.ctOn ? '🟢 Coletando' + (liga ? ': ' + liga : ' (nada ligado na configuração do time)') + (cfg.ctEm ? ' · configuração de ' + new Date(cfg.ctEm).toLocaleString('pt-BR').slice(0, 17) : '') : '⚪ Este painel não está coletando.');
     $('ctSt').innerHTML = htm; if ($('ctSt2')) $('ctSt2').innerHTML = htm;
     if (cfg.qiTok && $('ctChave2')) $('ctChave2').placeholder = '•••••• chave salva (deixe vazio para manter)';
@@ -2598,7 +2605,7 @@
     if (!(await retSouDono())) return;
     try {
       if (!cfg.ctAdmin) throw new Error('falta a chave de admin');
-      await ctPost('/config/salvar', { admin: cfg.ctAdmin, config: { versao: Date.now(), pessoal: cfg.alPessoal || [], retPessoal: cfg.retPessoal || { pessoas: [] }, qiTol: Number(cfg.qiTol) || 3, idle: !!cfg.qiOn, fechamento: !!cfg.irAuto, relatorio: !!cfg.qrAuto, semanalR: !!cfg.isAutoR, semanal: !!cfg.isAuto, produtividade: !!cfg.prodAuto, prodTok: cfg.prodTok || '' } });
+      await ctPost('/config/salvar', { admin: cfg.ctAdmin, config: { versao: Date.now(), pessoal: cfg.alPessoal || [], retPessoal: cfg.retPessoal || { pessoas: [] }, qiTol: Number(cfg.qiTol) || 3, idle: !!cfg.qiOn, fechamento: !!cfg.irAuto, relatorio: !!cfg.qrAuto, looker: cfg.lkUrl ? { url: cfg.lkUrl, tok: cfg.lkTok || '', dash: cfg.lkDash || '', auto: !!cfg.lkAuto } : null, semanalR: !!cfg.isAutoR, semanal: !!cfg.isAuto, produtividade: !!cfg.prodAuto, prodTok: cfg.prodTok || '' } });
       cfg.ctEm = Date.now(); salvarCfg(); ctTela('✅ Configuração publicada pro time.');
     } catch (e) { ctTela((silencioso ? '⚠️ Salvo aqui, mas não publiquei pro time: ' : '❌ ') + escH(e.message) + '.'); }
   }
@@ -2863,7 +2870,7 @@
     try { localStorage.setItem(IS_CACHE, JSON.stringify(c)); } catch (e) { try { localStorage.removeItem(IS_CACHE); } catch (e2) {} }
   }
   async function isColetarDia(dia, ps, cache, aviso, base, peso) {
-    var hoje = isoDia(new Date()), c = cache[dia] && dia < hoje ? cache[dia] : null, faltam = ps.filter(function (p) { var o = c && c.p[p[0].toLowerCase()]; return !o || (o.sin && o.ret === undefined); });
+    var hoje = isoDia(new Date()), c = cache[dia] && dia < hoje ? cache[dia] : null, faltam = ps.filter(function (p) { var o = c && c.p[p[0].toLowerCase()]; return !o || (o.sin && o.rv !== 2); });
     if (!faltam.length) return c.p;
     var z = dia.split('-').map(Number), de = Math.floor(new Date(z[0], z[1] - 1, z[2], 0, 0, 0).getTime() / 1000), ate = Math.min(de + 86399, Math.floor(Date.now() / 1000)), res = c ? c.p : {};
     if (ate <= de) return res;
@@ -2873,8 +2880,8 @@
         var r = await alTracking(p[0], de, ate);
         if (r && !r.erro && !r.vazio && r.sin) {
           var fimP = r.sout && r.sout > r.sin ? Math.min(ate, r.sout) : ate, at = await alResumoAtiv(r.staff_no, r.sin, fimP), hist = [];
-          o = { sin: r.sin, sout: r.sout > r.sin ? r.sout : 0, tot: 0, brk: 0, idle: 0, ret: 0 };
-          at.forEach(function (a) { if (/^(scanin|scanout)$/i.test(a.act_name)) return; o.tot += a.use_time; if (/^(RI|Return)/i.test(a.act_name)) o.ret += a.use_time; if (/^idle$/i.test(a.act_name)) o.idle += a.use_time; if (/^breakmeal$/i.test(a.act_name)) o.brk += a.use_time; });
+          o = { sin: r.sin, sout: r.sout > r.sin ? r.sout : 0, tot: 0, brk: 0, idle: 0, ret: 0, rv: 2 };
+          at.forEach(function (a) { if (/^(scanin|scanout)$/i.test(a.act_name)) return; o.tot += a.use_time; if (/^RI/i.test(a.act_name)) o.ret += a.use_time; if (/^idle$/i.test(a.act_name)) o.idle += a.use_time; if (/^breakmeal$/i.test(a.act_name)) o.brk += a.use_time; });
           if (!at.length) { o.tot = r.wh; o.brk = r.brk; o.idle = r.idle; o.ret = r.ret || 0; }
           try { hist = (await alGet(DS + 'search_staff_tracking_history?staff_no=' + r.staff_no + '&from_time=' + de + '&to_time=' + ate)).list || []; } catch (e) { if (/Sessão/.test(e.message)) throw e; }
           o.ev = isEventos(hist, Math.max(de, r.sin), fimP).map(function (e) { return [e.ini, e.fim, e.ant, e.dep]; });
@@ -3045,7 +3052,7 @@
       });
     });
     if (!pres.length) tx(S.soRet ? 'Ninguém da lista fez Returns nessa semana.' : 'Ninguém da lista teve scan in nessa semana.', x0 + 4, hy + 36, '14px ' + F, SUAVE);
-    tx('Gerado pelo Qualidade Sup em ' + new Date().toLocaleString('pt-BR').slice(0, 17) + ' · tempo em idle = Activity Summary do WMS · eventos e "caiu vindo de" = Staff Tracking History · % idle = idle ÷ (tempo no CD − break)' + (S.soRet ? ' · Returns = dia com RIChecking/RIPutaway/… no Activity Summary' : ''), PAD, H - 14, '12px ' + F, SUAVE);
+    tx('Gerado pelo Qualidade Sup em ' + new Date().toLocaleString('pt-BR').slice(0, 17) + ' · tempo em idle = Activity Summary do WMS · eventos e "caiu vindo de" = Staff Tracking History · % idle = idle ÷ (tempo no CD − break)' + (S.soRet ? ' · Returns = dia com atividade RI (RIReceiving, RIChecking, RIPutaway…) no Activity Summary' : ''), PAD, H - 14, '12px ' + F, SUAVE);
     if (R.T.incons) tx('⚠️ ' + R.T.incons + ' dia(s)-pessoa com histórico incompleto no WMS: os eventos desses dias ficaram de fora (o tempo total em idle e o aproveitamento continuam certos)', PAD, H - 36, 'bold 12px ' + F, AMB);
     var top = pres[0];
     return { canvas: cv, R: R, A: A, pres: pres, resumo: { soRet: !!S.soRet, sem: sem, fechada: fechada, ateTxt: ateTxt, p: mIdle, aprov: aprov, idle: R.T.idle, ev3: R.T.ev3, acima: acima, n: pres.length, top: top ? { nome: top.nome, idle: top.idle, p: top.p } : null, dPP: dPP } };
@@ -3140,6 +3147,87 @@
     catch (e) { cfg.isFalhaEm = Date.now(); salvarCfg(); $('isSt').textContent = '❌ Envio semanal não foi: ' + e.message + ' (tento de novo em 15 min)'; }
     isRodando = false;
   }, 60000);
+  /* ===================== 8. BASE DO LOOKER STUDIO ===================== */
+  function lkLinhas(S, semanas) {
+    var tol = Math.max(1, Number(cfg.qiTol) || 3) * 60, hoje = isoDia(new Date()), agora = new Date().toLocaleString('pt-BR').slice(0, 17);
+    var T = { Dias: { grupos: [], linhas: [] }, Eventos: { grupos: [], linhas: [] }, Semanas: { grupos: [], linhas: [] } };
+    var mn = function (sg) { return Math.round((sg || 0) / 6) / 10; };
+    semanas.forEach(function (SS) {
+      var sem = SS.sem, rot = sem.chave, fech = sem.fim < hoje ? 'Fechada' : 'Em andamento';
+      var rotTxt = sem.chave + ' · ' + isDdmm(sem.ini) + ' a ' + isDdmm(sem.fim);
+      var RG = isResumir({ ps: S.ps }, SS.dias), RR = isResumir({ ps: S.ps, soRet: true }, SS.dias);
+      Object.keys(SS.dias).forEach(function (d) {
+        T.Dias.grupos.push(d); T.Eventos.grupos.push(d);
+        var dd = SS.dias[d] || {}, dsem = IS_DIAS[sem.dias.indexOf(d)] + ' ' + isDdmm(d);
+        Object.keys(RG.P).forEach(function (em) {
+          var o = dd[em], x = RG.P[em]; if (!o || o.aus || o.erro || !o.sin) return;
+          var base = Math.max(0, o.tot - o.brk), ret = o.ret > 0 ? 'Sim' : 'Não', ev = o.ev || [], soma = ev.reduce(function (a, e) { return a + Math.max(0, e[1] - e[0]); }, 0), ok = soma <= o.idle * 1.3 + 300;
+          var longos = 0, maior = 0;
+          if (ok) ev.forEach(function (e) {
+            var du = e[1] - e[0]; if (du <= 0) return; if (du > tol) longos++; if (du > maior) maior = du;
+            T.Eventos.linhas.push([d, d, rot, rotTxt, dsem, x.nome, x.lg, x.turno || '', ret, hhmm(e[0]), hhmm(e[1]), mn(du), du > tol ? 'Sim' : 'Não', isRotulo(e[2]), isRotulo(e[3])]);
+          });
+          T.Dias.linhas.push([d, d, rot, rotTxt, dsem, x.nome, x.lg, x.turno || '', ret, hhmm(o.sin), o.sout ? hhmm(o.sout) : '', mn(o.tot), mn(o.brk), mn(base), mn(o.idle), mn(o.ret || 0), base > 0 ? Math.round(o.idle / base * 10000) / 10000 : 0, base > 0 ? Math.round((1 - o.idle / base) * 10000) / 10000 : 0, longos, mn(maior), ok ? 'Sim' : 'Não', agora]);
+        });
+      });
+      T.Semanas.grupos.push(rot);
+      [['Geral', RG], ['Returns', RR]].forEach(function (k) {
+        Object.keys(k[1].P).forEach(function (em) {
+          var x = k[1].P[em]; if (!x.dias) return; var base = Math.max(0, x.tot - x.brk);
+          var ka = Object.keys(x.ant).sort(function (p, q) { return x.ant[q] - x.ant[p]; })[0] || '';
+          T.Semanas.linhas.push([rot, rot, rotTxt, sem.ini, fech, k[0], x.nome, x.lg, x.turno || '', x.dias, mn(base), mn(x.idle), Math.round(x.p * 10000) / 10000, Math.round((1 - x.p) * 10000) / 10000, x.p > 0.08 ? 'Sim' : 'Não', x.ev3, x.maior ? mn(x.maior.du) : 0, ka, agora]);
+        });
+      });
+    });
+    return T;
+  }
+  var LK_CAB = {
+    Dias: ['Grupo', 'Data', 'Semana', 'Semana (rótulo)', 'Dia', 'Pessoa', 'Login', 'Turno', 'Fez Returns', 'Scan in', 'Scan out', 'Min no CD', 'Min break', 'Min base', 'Min idle', 'Min Returns (RI)', '% Idle', 'Aproveitamento', 'Eventos longos', 'Maior idle (min)', 'Eventos completos', 'Atualizado em'],
+    Eventos: ['Grupo', 'Data', 'Semana', 'Semana (rótulo)', 'Dia', 'Pessoa', 'Login', 'Turno', 'Fez Returns no dia', 'Início', 'Fim', 'Minutos', 'Evento longo', 'Caiu vindo de', 'Voltou para'],
+    Semanas: ['Grupo', 'Semana', 'Semana (rótulo)', 'Início da semana', 'Situação', 'Escopo', 'Pessoa', 'Login', 'Turno', 'Dias', 'Min base', 'Min idle', '% Idle', 'Aproveitamento', 'Acima de 8%', 'Eventos longos', 'Maior idle (min)', 'Mais caiu vindo de', 'Atualizado em']
+  };
+  var lkRodando = false;
+  async function lkEnviar(nSem, aviso) {
+    if (!cfg.lkUrl || !/^https:\/\/script\.google\.com\/.+\/exec$/.test(cfg.lkUrl)) throw new Error('Coloque o link do app da planilha (…/exec).');
+    if (!cfg.lkTok) throw new Error('Coloque a chave da planilha.');
+    var hoje = new Date(), semanas = [], S0 = null;
+    for (var i = nSem - 1; i >= 0; i--) {
+      var d = new Date(hoje); d.setDate(hoje.getDate() - 7 * i); var sem = isSemana(d);
+      var S = await isColetar(sem, function (t, pc) { aviso(sem.rot + ' · ' + t, Math.round(90 * (nSem - 1 - i + (pc || 0) / 100) / nSem)); }, false);
+      S0 = S0 || S; semanas.push({ sem: sem, dias: S.dias });
+    }
+    aviso('Mandando pra planilha…', 95);
+    var T = lkLinhas(S0, semanas), corpo = JSON.stringify({ token: cfg.lkTok, acao: 'base_idle', cab: LK_CAB, abas: T });
+    var r = await ponte('planilha', { url: cfg.lkUrl, corpo: corpo }), j = null;
+    try { j = JSON.parse(r.texto); } catch (e) {}
+    if (!j) throw new Error('A planilha não respondeu como esperado (HTTP ' + r.status + ').');
+    if (!j.ok) throw new Error('Planilha: ' + j.erro);
+    cfg.lkEm = Date.now(); salvarCfg();
+    return { dias: T.Dias.linhas.length, ev: T.Eventos.linhas.length, sem: T.Semanas.linhas.length };
+  }
+  function lkAviso(t, pc) { alAviso(t, pc); $('lkSt').textContent = t; }
+  $('lkUrl').value = cfg.lkUrl || ''; $('lkDash').value = cfg.lkDash || ''; $('lkAuto').checked = !!cfg.lkAuto;
+  if (cfg.lkTok) $('lkTok').placeholder = '•••••• chave salva';
+  $('lkUrl').onchange = function () { cfg.lkUrl = this.value.trim(); salvarCfg(); };
+  $('lkTok').onchange = function () { if (this.value.trim()) { cfg.lkTok = this.value.trim(); this.value = ''; this.placeholder = '•••••• chave salva'; salvarCfg(); } };
+  $('lkDash').onchange = function () { cfg.lkDash = this.value.trim(); salvarCfg(); };
+  $('lkAbrir').onclick = function () { if (/^https:\/\/lookerstudio\.google\.com\//.test(cfg.lkDash || '')) window.open(cfg.lkDash, '_blank', 'noopener'); else lkAviso('Coloque o link do dashboard (https://lookerstudio.google.com/…).'); };
+  $('lkAuto').onchange = function () { cfg.lkAuto = this.checked; salvarCfg(); lkAviso(this.checked ? 'Ligado: a cada 1 hora atualiza a semana atual e a anterior na planilha.' : 'Atualização automática do Looker desligada.'); };
+  $('lkEnviar').onclick = async function () {
+    var b = this; b.disabled = true; lkRodando = true;
+    try { var n = await lkEnviar(4, lkAviso); lkAviso('✅ Planilha atualizada: ' + n.dias + ' dias-pessoa, ' + n.ev + ' eventos de idle, ' + n.sem + ' linhas de semana (Geral + Returns).', 100); }
+    catch (e) { lkAviso('❌ ' + e.message, 0); }
+    lkRodando = false; b.disabled = false;
+  };
+  setInterval(async function () {
+    if (!SUP || !cfg.lkAuto || !cfg.lkUrl || !cfg.lkTok || lkRodando || isRodando) return;
+    if (cfg.lkEm && Date.now() - cfg.lkEm < 60 * 60000) return;
+    if (cfg.lkFalha && Date.now() - cfg.lkFalha < 15 * 60000) return;
+    lkRodando = true;
+    try { await lkEnviar(2, function (t) { $('lkSt').textContent = '🔄 ' + t; }); delete cfg.lkFalha; salvarCfg(); $('lkSt').textContent = '✅ Looker atualizado às ' + new Date().toLocaleTimeString('pt-BR').slice(0, 5) + '.'; }
+    catch (e) { cfg.lkFalha = Date.now(); salvarCfg(); $('lkSt').textContent = '❌ Não atualizou o Looker: ' + e.message + ' (tento de novo em 15 min)'; }
+    lkRodando = false;
+  }, 120000);
   alPessTela();
   if (SUP && cfg.alTRon) setTimeout(function () { alLigar(true); }, 3000);
 
