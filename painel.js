@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '1.37.1';
+  var VERSAO = '1.38.0';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   // Dois modos no mesmo código: operação (extensão "Painel Qualidade") e gestão (extensão "Qualidade Sup", carrega com ?modo=sup)
   var SCR = document.currentScript, SUP = /[?&]modo=sup\b/.test((SCR && SCR.src) || '') || window.__painelForcarSup === true;
@@ -866,8 +866,9 @@
           '<h4><span class="n">7</span>🗓️ Idle semanal (imagem + planilha de evidência)</h4>' +
           '<div class="prl">Semana <select id="isSem" style="min-width:240px"></select></div>' +
           '<div class="prl"><button class="btn" id="isVer">🖼️ Gerar e baixar</button><button class="btn l" id="isMandar">📨 Gerar e mandar pro grupo</button><button class="btn" id="isXls" style="display:none">⬇️ Planilha com todos os eventos</button></div>' +
-          '<div class="prl"><label class="ck"><input type="checkbox" id="isAuto"> Mandar sozinho todo domingo 00:00 a semana que fechou</label></div>' +
-          '<div class="dica" id="isSt">Domingo a sábado (W52 = 20/12 a 26/12). Por pessoa: tempo e % de idle, comparação com a semana anterior, eventos longos, maior idle e de qual atividade caiu em idle. Os dias já fechados ficam guardados, então da segunda vez é rápido.</div>' +
+          '<div class="prl"><b style="min-width:120px">Só Returns:</b><button class="btn" id="isVerR">🖼️ Gerar e baixar</button><button class="btn l" id="isMandarR">📨 Gerar e mandar pro grupo</button><button class="btn" id="isXlsR" style="display:none">⬇️ Planilha com os eventos</button></div>' +
+          '<div class="prl"><label class="ck"><input type="checkbox" id="isAuto"> Mandar sozinho todo domingo 00:00 a semana que fechou (geral)</label><label class="ck"><input type="checkbox" id="isAutoR"> e também a de Returns</label></div>' +
+          '<div class="dica" id="isSt">Domingo a sábado (W52 = 20/12 a 26/12). Por pessoa: tempo e % de idle, comparação com a semana anterior, eventos longos, maior idle e de qual atividade caiu em idle. Os dias já fechados ficam guardados, então da segunda vez é rápido. <b>Só Returns</b>: conta cada pessoa só nos dias em que ela fez atividade de Returns (RIChecking, RIPutaway…), com a mesma meta de 92%.</div>' +
           '<div class="dica" style="margin-top:6px">Usa o mesmo período e horário do item 2, com <b>todo</b> o pessoal da lista (não só Returns). Baixa uma planilha pronta pra apresentar: <b>Dashboard</b> com indicadores e 4 gráficos, Por pessoa, Por dia, Atividades (em que cada um passou o tempo) e Detalhe com scan in / scan out.</div>' +
           '<div class="dica">Idle calculado = tempo em IDLE ÷ (tempo no CD − break), contando <b>só as pessoas nos dias em que fizeram avaliação de Returns (QC)</b> dentro do horário. Meta: idle até 8% (aproveitamento ≥ 92%). Scan in / scan out e alocação vêm do Staff Tracking do WMS.</div>' +
         '</div>' +
@@ -2574,11 +2575,13 @@
     cfg.qrAuto = !!c.relatorio;
     if (!!c.semanal && !cfg.isAuto && !cfg.isUlt) { var y7 = new Date(); y7.setDate(y7.getDate() - 7); cfg.isUlt = isSemana(y7).chave; }
     cfg.isAuto = !!c.semanal;
+    if (!!c.semanalR && !cfg.isAutoR && !cfg.isUltR) { var y8 = new Date(); y8.setDate(y8.getDate() - 7); cfg.isUltR = isSemana(y8).chave; }
+    cfg.isAutoR = !!c.semanalR;
     if (c.prodTok) cfg.prodTok = c.prodTok;
     cfg.prodAuto = !!c.produtividade && !!cfg.prodTok;
     cfg.ctVersao = c.versao || 0; cfg.ctEm = Date.now(); salvarCfg();
     alPessTela(); retCfgCarregar();
-    $('qiOn').checked = !!cfg.qiOn; $('qiTol').value = cfg.qiTol || 3; $('qiUrl').value = cfg.qiUrl || ''; $('irAuto').checked = !!cfg.irAuto; $('qrAuto').checked = !!cfg.qrAuto; $('isAuto').checked = !!cfg.isAuto;
+    $('qiOn').checked = !!cfg.qiOn; $('qiTol').value = cfg.qiTol || 3; $('qiUrl').value = cfg.qiUrl || ''; $('irAuto').checked = !!cfg.irAuto; $('qrAuto').checked = !!cfg.qrAuto; $('isAuto').checked = !!cfg.isAuto; if ($('isAutoR')) $('isAutoR').checked = !!cfg.isAutoR;
   }
   function ctTela(msg) {
     $('ctOn').checked = !!cfg.ctOn;
@@ -2595,7 +2598,7 @@
     if (!(await retSouDono())) return;
     try {
       if (!cfg.ctAdmin) throw new Error('falta a chave de admin');
-      await ctPost('/config/salvar', { admin: cfg.ctAdmin, config: { versao: Date.now(), pessoal: cfg.alPessoal || [], retPessoal: cfg.retPessoal || { pessoas: [] }, qiTol: Number(cfg.qiTol) || 3, idle: !!cfg.qiOn, fechamento: !!cfg.irAuto, relatorio: !!cfg.qrAuto, semanal: !!cfg.isAuto, produtividade: !!cfg.prodAuto, prodTok: cfg.prodTok || '' } });
+      await ctPost('/config/salvar', { admin: cfg.ctAdmin, config: { versao: Date.now(), pessoal: cfg.alPessoal || [], retPessoal: cfg.retPessoal || { pessoas: [] }, qiTol: Number(cfg.qiTol) || 3, idle: !!cfg.qiOn, fechamento: !!cfg.irAuto, relatorio: !!cfg.qrAuto, semanalR: !!cfg.isAutoR, semanal: !!cfg.isAuto, produtividade: !!cfg.prodAuto, prodTok: cfg.prodTok || '' } });
       cfg.ctEm = Date.now(); salvarCfg(); ctTela('✅ Configuração publicada pro time.');
     } catch (e) { ctTela((silencioso ? '⚠️ Salvo aqui, mas não publiquei pro time: ' : '❌ ') + escH(e.message) + '.'); }
   }
@@ -2860,7 +2863,7 @@
     try { localStorage.setItem(IS_CACHE, JSON.stringify(c)); } catch (e) { try { localStorage.removeItem(IS_CACHE); } catch (e2) {} }
   }
   async function isColetarDia(dia, ps, cache, aviso, base, peso) {
-    var hoje = isoDia(new Date()), c = cache[dia] && dia < hoje ? cache[dia] : null, faltam = ps.filter(function (p) { return !c || !c.p[p[0].toLowerCase()]; });
+    var hoje = isoDia(new Date()), c = cache[dia] && dia < hoje ? cache[dia] : null, faltam = ps.filter(function (p) { var o = c && c.p[p[0].toLowerCase()]; return !o || (o.sin && o.ret === undefined); });
     if (!faltam.length) return c.p;
     var z = dia.split('-').map(Number), de = Math.floor(new Date(z[0], z[1] - 1, z[2], 0, 0, 0).getTime() / 1000), ate = Math.min(de + 86399, Math.floor(Date.now() / 1000)), res = c ? c.p : {};
     if (ate <= de) return res;
@@ -2870,9 +2873,9 @@
         var r = await alTracking(p[0], de, ate);
         if (r && !r.erro && !r.vazio && r.sin) {
           var fimP = r.sout && r.sout > r.sin ? Math.min(ate, r.sout) : ate, at = await alResumoAtiv(r.staff_no, r.sin, fimP), hist = [];
-          o = { sin: r.sin, sout: r.sout > r.sin ? r.sout : 0, tot: 0, brk: 0, idle: 0 };
-          at.forEach(function (a) { if (/^(scanin|scanout)$/i.test(a.act_name)) return; o.tot += a.use_time; if (/^idle$/i.test(a.act_name)) o.idle += a.use_time; if (/^breakmeal$/i.test(a.act_name)) o.brk += a.use_time; });
-          if (!at.length) { o.tot = r.wh; o.brk = r.brk; o.idle = r.idle; }
+          o = { sin: r.sin, sout: r.sout > r.sin ? r.sout : 0, tot: 0, brk: 0, idle: 0, ret: 0 };
+          at.forEach(function (a) { if (/^(scanin|scanout)$/i.test(a.act_name)) return; o.tot += a.use_time; if (/^(RI|Return)/i.test(a.act_name)) o.ret += a.use_time; if (/^idle$/i.test(a.act_name)) o.idle += a.use_time; if (/^breakmeal$/i.test(a.act_name)) o.brk += a.use_time; });
+          if (!at.length) { o.tot = r.wh; o.brk = r.brk; o.idle = r.idle; o.ret = r.ret || 0; }
           try { hist = (await alGet(DS + 'search_staff_tracking_history?staff_no=' + r.staff_no + '&from_time=' + de + '&to_time=' + ate)).list || []; } catch (e) { if (/Sessão/.test(e.message)) throw e; }
           o.ev = isEventos(hist, Math.max(de, r.sin), fimP).map(function (e) { return [e.ini, e.fim, e.ant, e.dep]; });
         } else if (r && r.erro) o = { erro: r.erro };
@@ -2903,6 +2906,7 @@
       var dd = diasObj[d] || {}; T.dia[d] = T.dia[d] || { tot: 0, brk: 0, idle: 0 };
       Object.keys(P).forEach(function (em) {
         var o = dd[em], x = P[em]; if (!o || o.aus || o.erro) return;
+        if (S.soRet && !(o.ret > 0)) return;
         x.tot += o.tot; x.brk += o.brk; x.idle += o.idle; x.dias++; x.sins.push(o.sin); x.porDia[d] = { tot: o.tot, brk: o.brk, idle: o.idle };
         T.tot += o.tot; T.brk += o.brk; T.idle += o.idle; T.dia[d].tot += o.tot; T.dia[d].brk += o.brk; T.dia[d].idle += o.idle;
         // proteção: se os eventos do histórico não batem com o total do Activity Summary, não usa os eventos desse dia
@@ -2941,15 +2945,15 @@
     // fundo + barra preta
     c.fillStyle = '#F4F5F7'; c.fillRect(0, 0, W, H); c.fillStyle = '#0B0B0C'; c.fillRect(0, 0, W, 64);
     rr(PAD, 16, 32, 32, 7, LAR); tx('Q', PAD + 16, 39, 'bold 18px ' + F, '#fff', 'center');
-    tx('QUALIDADE', PAD + 44, 30, 'bold 13px ' + M, '#fff'); tx('IDLE SEMANAL', PAD + 44, 48, 'bold 13px ' + M, LAR);
-    tx('Idle da semana ' + sem.rot + ' — time de Qualidade', 210, 32, 'bold 22px ' + F, '#fff');
-    tx('BRFPE1 · supervisora Isabel · domingo ' + isDdmm(sem.ini) + ' a sábado ' + isDdmm(sem.fim) + ' · Activity Summary + histórico do WMS', 210, 51, '12px ' + F, '#9CA3AF');
+    tx('QUALIDADE', PAD + 44, 30, 'bold 13px ' + M, '#fff'); tx(S.soRet ? 'IDLE RETURNS' : 'IDLE SEMANAL', PAD + 44, 48, 'bold 13px ' + M, LAR);
+    tx('Idle da semana ' + sem.rot + (S.soRet ? ' — Returns (time de Qualidade)' : ' — time de Qualidade'), 210, 32, 'bold 22px ' + F, '#fff');
+    tx('BRFPE1 · supervisora Isabel · domingo ' + isDdmm(sem.ini) + ' a sábado ' + isDdmm(sem.fim) + (S.soRet ? ' · só quem fez Returns, nos dias em que fez' : '') + ' · Activity Summary + histórico do WMS', 210, 51, '12px ' + F, '#9CA3AF');
     var ref = sem.rot + '/' + sem.ano + ' · ' + (fechada ? 'semana fechada' : 'parcial até ' + ateTxt); c.font = '12px ' + M; var wr = c.measureText(ref).width + 34;
     rr(W - PAD - wr, 18, wr, 28, 14, '#111827', '#374151'); c.beginPath(); c.arc(W - PAD - wr + 14, 32, 4, 0, 7); c.fillStyle = fechada ? '#22C55E' : '#F59E0B'; c.fill(); tx(ref, W - PAD - 12, 36, '12px ' + M, '#E5E7EB', 'right');
     // faixa
     var gy = 76, gr = c.createLinearGradient(PAD, 0, W - PAD, 0); gr.addColorStop(0, '#E8402A'); gr.addColorStop(1, '#F7754A');
     rr(PAD, gy, W - 2 * PAD, 104, 14, null); c.fillStyle = gr; c.fill();
-    tx('Semana ' + sem.rot + ' · ' + isDdmm(sem.ini) + ' a ' + isDdmm(sem.fim) + (fechada ? '' : ' (até ' + ateTxt + ')'), PAD + 22, gy + 40, 'bold 24px ' + F, '#fff');
+    tx((S.soRet ? 'Returns · ' : 'Semana ') + sem.rot + ' · ' + isDdmm(sem.ini) + ' a ' + isDdmm(sem.fim) + (fechada ? '' : ' (até ' + ateTxt + ')'), PAD + 22, gy + 40, 'bold 24px ' + F, '#fff');
     // aproveitamento da semana = 100% − média do % de idle do pessoal (cada pessoa pesa igual)
     function mediaIdle(RR) { var ls = Object.keys(RR.P).map(function (k) { return RR.P[k]; }).filter(function (x) { return x.dias; }); return ls.length ? ls.reduce(function (s2, x) { return s2 + x.p; }, 0) / ls.length : null; }
     var mIdle = mediaIdle(R) || 0, aprov = 1 - mIdle, mAnt = A ? mediaIdle(A) : null, dAprov = mAnt == null ? null : ((1 - mIdle) - (1 - mAnt)) * 100;
@@ -3040,20 +3044,20 @@
         rr(cx, y + 7, dw - 4, LH - 14, 6, fundoP(p)); tx(Math.round(o.idle / 60) + ' min', cx + (dw - 4) / 2, mid, 'bold 12px ' + M, corP(p), 'center');
       });
     });
-    if (!pres.length) tx('Ninguém da lista teve scan in nessa semana.', x0 + 4, hy + 36, '14px ' + F, SUAVE);
-    tx('Gerado pelo Qualidade Sup em ' + new Date().toLocaleString('pt-BR').slice(0, 17) + ' · tempo em idle = Activity Summary do WMS · eventos e "caiu vindo de" = Staff Tracking History · % idle = idle ÷ (tempo no CD − break)', PAD, H - 14, '12px ' + F, SUAVE);
+    if (!pres.length) tx(S.soRet ? 'Ninguém da lista fez Returns nessa semana.' : 'Ninguém da lista teve scan in nessa semana.', x0 + 4, hy + 36, '14px ' + F, SUAVE);
+    tx('Gerado pelo Qualidade Sup em ' + new Date().toLocaleString('pt-BR').slice(0, 17) + ' · tempo em idle = Activity Summary do WMS · eventos e "caiu vindo de" = Staff Tracking History · % idle = idle ÷ (tempo no CD − break)' + (S.soRet ? ' · Returns = dia com RIChecking/RIPutaway/… no Activity Summary' : ''), PAD, H - 14, '12px ' + F, SUAVE);
     if (R.T.incons) tx('⚠️ ' + R.T.incons + ' dia(s)-pessoa com histórico incompleto no WMS: os eventos desses dias ficaram de fora (o tempo total em idle e o aproveitamento continuam certos)', PAD, H - 36, 'bold 12px ' + F, AMB);
     var top = pres[0];
-    return { canvas: cv, R: R, A: A, pres: pres, resumo: { sem: sem, fechada: fechada, ateTxt: ateTxt, p: mIdle, aprov: aprov, idle: R.T.idle, ev3: R.T.ev3, acima: acima, n: pres.length, top: top ? { nome: top.nome, idle: top.idle, p: top.p } : null, dPP: dPP } };
+    return { canvas: cv, R: R, A: A, pres: pres, resumo: { soRet: !!S.soRet, sem: sem, fechada: fechada, ateTxt: ateTxt, p: mIdle, aprov: aprov, idle: R.T.idle, ev3: R.T.ev3, acima: acima, n: pres.length, top: top ? { nome: top.nome, idle: top.idle, p: top.p } : null, dPP: dPP } };
   }
-  async function isGerar(sem, aviso) { var S = await isColetar(sem, aviso, true); aviso('Desenhando a imagem…', 96); var R = isDesenhar(S); R.png = await irPng(R.canvas); R.S = S; return R; }
+  async function isGerar(sem, aviso, soRet) { var S = await isColetar(sem, aviso, true); S.soRet = !!soRet; if (S.ant) S.ant.soRet = !!soRet; aviso('Desenhando a imagem…', 96); var R = isDesenhar(S); R.png = await irPng(R.canvas); R.S = S; return R; }
   async function isMandar(R) {
     var falta = qiPronto(); if (falta) throw new Error(falta);
     var s = R.resumo, h = function (sg) { sg = Math.round(sg); return sg < 3600 ? Math.round(sg / 60) + ' min' : Math.floor(sg / 3600) + 'h' + String(Math.floor(sg % 3600 / 60)).padStart(2, '0'); };
-    var texto = '🗓️ Idle da semana ' + s.sem.rot + ' (' + isDdmm(s.sem.ini) + ' a ' + isDdmm(s.sem.fim) + (s.fechada ? '' : ', parcial até ' + s.ateTxt) + ') · aproveitamento da semana ' + (s.aprov * 100).toFixed(1).replace('.', ',') + '% (meta ≥ 92% ' + (s.aprov >= 0.92 ? '✅' : '❌') + ' · 100% − ' + (s.p * 100).toFixed(1).replace('.', ',') + '% de idle, média do pessoal)' +
+    var texto = (s.soRet ? '📦 Idle de Returns · semana ' : '🗓️ Idle da semana ') + s.sem.rot + ' (' + isDdmm(s.sem.ini) + ' a ' + isDdmm(s.sem.fim) + (s.fechada ? '' : ', parcial até ' + s.ateTxt) + ') · aproveitamento da semana ' + (s.aprov * 100).toFixed(1).replace('.', ',') + '% (meta ≥ 92% ' + (s.aprov >= 0.92 ? '✅' : '❌') + ' · 100% − ' + (s.p * 100).toFixed(1).replace('.', ',') + '% de idle, média do pessoal)' +
       (s.dPP != null ? ' · ' + (s.dPP > 0 ? '+' : '') + s.dPP.toFixed(1).replace('.', ',') + ' pp vs semana anterior' : '') + ' · ' + s.acima + ' de ' + s.n + ' acima de 8% · ' + s.ev3 + ' eventos longos' + (s.top ? ' · mais idle: ' + s.top.nome + ' ' + h(s.top.idle) : '');
     var url = String(cfg.qiUrl).replace(/\/idle\/?$/, '') + '/relatorio';
-    var r = await ponte('qualito', { url: url, token: cfg.qiTok, corpo: JSON.stringify({ tipo: 'relatorio_qualidade', whs: 'BRFPE1', dia: s.sem.fim, chave: 'idle-semana|' + s.sem.chave + '|' + (s.fechada ? 'fechada' : s.ateTxt), texto: texto, imagem_png_base64: R.png.b64 }) }), j = null;
+    var r = await ponte('qualito', { url: url, token: cfg.qiTok, corpo: JSON.stringify({ tipo: 'relatorio_qualidade', whs: 'BRFPE1', dia: s.sem.fim, chave: (s.soRet ? 'idle-semana-returns|' : 'idle-semana|') + s.sem.chave + '|' + (s.fechada ? 'fechada' : s.ateTxt), texto: texto, imagem_png_base64: R.png.b64 }) }), j = null;
     try { j = JSON.parse(r.texto); } catch (e) {}
     if (r.status === 401) throw new Error('Token recusado pelo Qualito (401).');
     if (r.status === 404) throw new Error('O Qualito ainda não tem o endereço /relatorio (falta atualizar o bot).');
@@ -3067,7 +3071,7 @@
     S.sem.dias.forEach(function (d) {
       var dd = S.dias[d] || {};
       Object.keys(dd).forEach(function (em) {
-        var o = dd[em]; if (!o || !o.ev || !nome[em]) return;
+        var o = dd[em]; if (!o || !o.ev || !nome[em]) return; if (S.soRet && !(o.ret > 0)) return;
         var somaEv = o.ev.reduce(function (s2, e) { return s2 + Math.max(0, e[1] - e[0]); }, 0);
         if (somaEv > o.idle * 1.3 + 300) return;
         o.ev.forEach(function (e) { var du = e[1] - e[0]; if (du > 0) linhas.push([isDdmm(d), IS_DIAS[S.sem.dias.indexOf(d)], nome[em].nome, nome[em].turno || '', hhmm(e[0]), hhmm(e[1]), Math.round(du / 6) / 10, du > tol ? 'Sim' : 'Não', e[2], e[3]]); });
@@ -3081,7 +3085,7 @@
       { nome: 'Por pessoa', cab: ['Pessoa', 'Turno', 'Dias', 'Idle (min)', '% Idle', 'Aproveitamento', 'Eventos longos', 'Maior idle (min)', 'Mais caiu vindo de'], linhas: pes.concat(pes.length ? [['MÉDIA DO PESSOAL', '', '', '', (pes.reduce(function (s2, r) { return s2 + Number(r[4]); }, 0) / pes.length).toFixed(4), (1 - pes.reduce(function (s2, r) { return s2 + Number(r[4]); }, 0) / pes.length).toFixed(4), '', '', '']] : []), op: { estiloCel: function (i, j) { return j === 4 || j === 5 ? 13 : 0; } } },
       { nome: 'De onde caiu', cab: ['Atividade antes do IDLE', 'Minutos em idle'], linhas: ant }
     ]);
-    baixarBlob(blob, 'Idle semanal ' + S.sem.rot + ' ' + isDdmm(S.sem.ini).replace('/', '-') + ' a ' + isDdmm(S.sem.fim).replace('/', '-') + '.xlsx');
+    baixarBlob(blob, (S.soRet ? 'Idle Returns ' : 'Idle semanal ') + S.sem.rot + ' ' + isDdmm(S.sem.ini).replace('/', '-') + ' a ' + isDdmm(S.sem.fim).replace('/', '-') + '.xlsx');
   }
   function isAviso(t, pct) { alAviso(t, pct); $('isSt').textContent = t; }
   function isSemSel() { var v = $('isSem').value, p = v.split('|'); return isSemana(new Date(Number(p[0].slice(0, 4)), Number(p[0].slice(5, 7)) - 1, Number(p[0].slice(8, 10)))); }
@@ -3099,15 +3103,38 @@
     catch (e) { isAviso('❌ ' + e.message, 0); }
     b.disabled = false;
   };
+  var isUltR = null;
+  $('isVerR').onclick = async function () {
+    var b = this; b.disabled = true;
+    try { var R = await isGerar(isSemSel(), isAviso, true); isUltR = R; baixarBlob(R.png.blob, 'Idle Returns ' + R.resumo.sem.rot + '.png'); $('isXlsR').style.display = ''; isAviso('✅ Imagem de Returns baixada · ' + R.resumo.sem.rot + ' · aproveitamento ' + (R.resumo.aprov * 100).toFixed(1).replace('.', ',') + '% (100% − ' + (R.resumo.p * 100).toFixed(1).replace('.', ',') + '% de idle) · ' + R.resumo.n + ' pessoas fizeram Returns.', 100); }
+    catch (e) { isAviso('❌ ' + e.message, 0); }
+    b.disabled = false;
+  };
+  $('isMandarR').onclick = async function () {
+    var b = this; b.disabled = true;
+    try { var R = await isGerar(isSemSel(), isAviso, true); isUltR = R; $('isXlsR').style.display = ''; var j = await isMandar(R); isAviso('✅ Idle de Returns enviado pelo Qualito · ' + R.resumo.sem.rot + (j.repetido ? ' (o Qualito disse que já tinha postado esse)' : '') + '.', 100); }
+    catch (e) { isAviso('❌ ' + e.message, 0); }
+    b.disabled = false;
+  };
+  $('isXlsR').onclick = async function () { if (!isUltR) return; try { await isXlsx(isUltR); } catch (e) { isAviso('❌ ' + e.message, 0); } };
+  $('isAutoR').checked = !!cfg.isAutoR;
+  $('isAutoR').onchange = function () { cfg.isAutoR = this.checked; if (this.checked && !cfg.isUltR) { var y = new Date(); y.setDate(y.getDate() - 7); cfg.isUltR = isSemana(y).chave; } salvarCfg(); $('isSt').textContent = this.checked ? 'Ligado: todo domingo às 00:00 também manda o idle de Returns da semana que fechou.' : 'Envio semanal de Returns desligado.'; };
   $('isXls').onclick = async function () { if (!isUlt) return; try { await isXlsx(isUlt); } catch (e) { isAviso('❌ ' + e.message, 0); } };
   $('isAuto').checked = !!cfg.isAuto;
   $('isAuto').onchange = function () { cfg.isAuto = this.checked; if (this.checked && !cfg.isUlt) { var y = new Date(); y.setDate(y.getDate() - 7); cfg.isUlt = isSemana(y).chave; } salvarCfg(); $('isSt').textContent = this.checked ? 'Ligado: todo domingo às 00:00 manda a semana que fechou (se o painel estiver aberto; senão, assim que abrir).' : 'Envio semanal automático desligado.'; };
   var isRodando = false;
   setInterval(async function () {
-    if (!SUP || !cfg.isAuto || isRodando) return;
+    if (!SUP || (!cfg.isAuto && !cfg.isAutoR) || isRodando) return;
     var y = new Date(); y.setDate(y.getDate() - 7); var alvo = isSemana(new Date(Date.now() - 864e5)), hojeSem = isSemana(new Date());
     if (alvo.chave === hojeSem.chave) alvo = isSemana(y);   // a semana anterior à atual é a que fechou
-    if (cfg.isUlt === alvo.chave || (cfg.isFalhaEm && Date.now() - cfg.isFalhaEm < 15 * 60000)) return;
+    if (cfg.isFalhaEm && Date.now() - cfg.isFalhaEm < 15 * 60000) return;
+    if (cfg.isAutoR && cfg.isUltR !== alvo.chave && (!cfg.isAuto || cfg.isUlt === alvo.chave)) {
+      isRodando = true;
+      try { var RR = await isGerar(alvo, function (t) { $('isSt').textContent = '🕛 ' + t; }, true); await isMandar(RR); cfg.isUltR = alvo.chave; delete cfg.isFalhaEm; salvarCfg(); $('isSt').textContent = '✅ Idle de Returns ' + alvo.rot + ' enviado às ' + new Date().toLocaleTimeString('pt-BR').slice(0, 5) + '.'; }
+      catch (e) { cfg.isFalhaEm = Date.now(); salvarCfg(); $('isSt').textContent = '❌ Envio de Returns não foi: ' + e.message + ' (tento de novo em 15 min)'; }
+      isRodando = false; return;
+    }
+    if (!cfg.isAuto || cfg.isUlt === alvo.chave) return;
     isRodando = true;
     try { var R = await isGerar(alvo, function (t) { $('isSt').textContent = '🕛 ' + t; }); await isMandar(R); cfg.isUlt = alvo.chave; delete cfg.isFalhaEm; salvarCfg(); $('isSt').textContent = '✅ Semana ' + alvo.rot + ' enviada às ' + new Date().toLocaleTimeString('pt-BR').slice(0, 5) + '.'; }
     catch (e) { cfg.isFalhaEm = Date.now(); salvarCfg(); $('isSt').textContent = '❌ Envio semanal não foi: ' + e.message + ' (tento de novo em 15 min)'; }
