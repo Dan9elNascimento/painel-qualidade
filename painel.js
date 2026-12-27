@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '1.39.2';
+  var VERSAO = '1.40.0';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   // Dois modos no mesmo código: operação (extensão "Painel Qualidade") e gestão (extensão "Qualidade Sup", carrega com ?modo=sup)
   var SCR = document.currentScript, SUP = /[?&]modo=sup\b/.test((SCR && SCR.src) || '') || window.__painelForcarSup === true;
@@ -2914,12 +2914,17 @@
       Object.keys(P).forEach(function (em) {
         var o = dd[em], x = P[em]; if (!o || o.aus || o.erro) return;
         if (S.soRet && !(o.ret > 0)) return;
-        x.tot += o.tot; x.brk += o.brk; x.idle += o.idle; x.dias++; x.sins.push(o.sin); x.porDia[d] = { tot: o.tot, brk: o.brk, idle: o.idle };
-        T.tot += o.tot; T.brk += o.brk; T.idle += o.idle; T.dia[d].tot += o.tot; T.dia[d].brk += o.brk; T.dia[d].idle += o.idle;
         // proteção: se os eventos do histórico não batem com o total do Activity Summary, não usa os eventos desse dia
-        var somaEv = (o.ev || []).reduce(function (s2, e) { return s2 + Math.max(0, e[1] - e[0]); }, 0);
-        if (somaEv > o.idle * 1.3 + 300) { T.incons = (T.incons || 0) + 1; x.incons = (x.incons || 0) + 1; return; }
-        (o.ev || []).forEach(function (e) {
+        var somaEv = (o.ev || []).reduce(function (s2, e) { return s2 + Math.max(0, e[1] - e[0]); }, 0), evOk = somaEv <= o.idle * 1.3 + 300;
+        var evs = evOk ? (o.ev || []) : [], tot = o.tot, brk = o.brk, idl = o.idle;
+        if (S.soRet) {   // Returns: só o tempo em atividades RI + o idle que veio de RI
+          evs = evs.filter(function (e) { return /^RI/i.test(e[2]); });
+          idl = evs.reduce(function (s2, e) { return s2 + Math.max(0, e[1] - e[0]); }, 0); tot = o.ret + idl; brk = 0;
+        }
+        x.tot += tot; x.brk += brk; x.idle += idl; x.dias++; x.sins.push(o.sin); x.porDia[d] = { tot: tot, brk: brk, idle: idl };
+        T.tot += tot; T.brk += brk; T.idle += idl; T.dia[d].tot += tot; T.dia[d].brk += brk; T.dia[d].idle += idl;
+        if (!evOk) { T.incons = (T.incons || 0) + 1; x.incons = (x.incons || 0) + 1; return; }
+        evs.forEach(function (e) {
           e[2] = isRotulo(e[2]); e[3] = isRotulo(e[3]);
           var du = e[1] - e[0]; if (du <= 0) return;
           x.ant[e[2]] = (x.ant[e[2]] || 0) + du; T.ant[e[2]] = (T.ant[e[2]] || 0) + du;
@@ -2954,7 +2959,7 @@
     rr(PAD, 16, 32, 32, 7, LAR); tx('Q', PAD + 16, 39, 'bold 18px ' + F, '#fff', 'center');
     tx('QUALIDADE', PAD + 44, 30, 'bold 13px ' + M, '#fff'); tx(S.soRet ? 'IDLE RETURNS' : 'IDLE SEMANAL', PAD + 44, 48, 'bold 13px ' + M, LAR);
     tx('Idle da semana ' + sem.rot + (S.soRet ? ' — Returns (time de Qualidade)' : ' — time de Qualidade'), 210, 32, 'bold 22px ' + F, '#fff');
-    tx('BRFPE1 · supervisora Isabel · domingo ' + isDdmm(sem.ini) + ' a sábado ' + isDdmm(sem.fim) + (S.soRet ? ' · só quem fez Returns, nos dias em que fez' : '') + ' · Activity Summary + histórico do WMS', 210, 51, '12px ' + F, '#9CA3AF');
+    tx('BRFPE1 · supervisora Isabel · domingo ' + isDdmm(sem.ini) + ' a sábado ' + isDdmm(sem.fim) + (S.soRet ? ' · só tempo em RI e idle que veio de RI' : '') + ' · Activity Summary + histórico do WMS', 210, 51, '12px ' + F, '#9CA3AF');
     var ref = sem.rot + '/' + sem.ano + ' · ' + (fechada ? 'semana fechada' : 'parcial até ' + ateTxt); c.font = '12px ' + M; var wr = c.measureText(ref).width + 34;
     rr(W - PAD - wr, 18, wr, 28, 14, '#111827', '#374151'); c.beginPath(); c.arc(W - PAD - wr + 14, 32, 4, 0, 7); c.fillStyle = fechada ? '#22C55E' : '#F59E0B'; c.fill(); tx(ref, W - PAD - 12, 36, '12px ' + M, '#E5E7EB', 'right');
     // faixa
@@ -3081,7 +3086,7 @@
         var o = dd[em]; if (!o || !o.ev || !nome[em]) return; if (S.soRet && !(o.ret > 0)) return;
         var somaEv = o.ev.reduce(function (s2, e) { return s2 + Math.max(0, e[1] - e[0]); }, 0);
         if (somaEv > o.idle * 1.3 + 300) return;
-        o.ev.forEach(function (e) { var du = e[1] - e[0]; if (du > 0) linhas.push([isDdmm(d), IS_DIAS[S.sem.dias.indexOf(d)], nome[em].nome, nome[em].turno || '', hhmm(e[0]), hhmm(e[1]), Math.round(du / 6) / 10, du > tol ? 'Sim' : 'Não', e[2], e[3]]); });
+        o.ev.forEach(function (e) { if (S.soRet && !/^RI/i.test(e[2])) return; var du = e[1] - e[0]; if (du > 0) linhas.push([isDdmm(d), IS_DIAS[S.sem.dias.indexOf(d)], nome[em].nome, nome[em].turno || '', hhmm(e[0]), hhmm(e[1]), Math.round(du / 6) / 10, du > tol ? 'Sim' : 'Não', e[2], e[3]]); });
       });
     });
     linhas.sort(function (a, b) { return b[6] - a[6]; });
