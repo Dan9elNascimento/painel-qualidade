@@ -3067,7 +3067,7 @@
     var falta = qiPronto(); if (falta) throw new Error(falta);
     var s = R.resumo, h = function (sg) { sg = Math.round(sg); return sg < 3600 ? Math.round(sg / 60) + ' min' : Math.floor(sg / 3600) + 'h' + String(Math.floor(sg % 3600 / 60)).padStart(2, '0'); };
     var texto = (s.soRet ? '📦 Idle de Returns · semana ' : '🗓️ Idle da semana ') + s.sem.rot + ' (' + isDdmm(s.sem.ini) + ' a ' + isDdmm(s.sem.fim) + (s.fechada ? '' : ', parcial até ' + s.ateTxt) + ') · aproveitamento da semana ' + (s.aprov * 100).toFixed(1).replace('.', ',') + '% (meta ≥ 92% ' + (s.aprov >= 0.92 ? '✅' : '❌') + ' · 100% − ' + (s.p * 100).toFixed(1).replace('.', ',') + '% de idle, média do pessoal)' +
-      (s.dPP != null ? ' · ' + (s.dPP > 0 ? '+' : '') + s.dPP.toFixed(1).replace('.', ',') + ' pp vs semana anterior' : '') + ' · ' + s.acima + ' de ' + s.n + ' acima de 8% · ' + s.ev3 + ' eventos longos' + (s.top ? ' · mais idle: ' + s.top.nome + ' ' + h(s.top.idle) : '');
+      (s.dPP != null ? ' · ' + (s.dPP > 0 ? '+' : '') + s.dPP.toFixed(1).replace('.', ',') + ' pp vs semana anterior' : '') + ' · ' + s.acima + ' de ' + s.n + ' acima de 8% · ' + s.ev3 + ' eventos longos' + (s.top ? ' · maior % de idle: ' + s.top.nome + ' ' + (s.top.p * 100).toFixed(1).replace('.', ',') + '% (' + h(s.top.idle) + ')' : '');
     var url = String(cfg.qiUrl).replace(/\/idle\/?$/, '') + '/relatorio';
     var r = await ponte('qualito', { url: url, token: cfg.qiTok, corpo: JSON.stringify({ tipo: 'relatorio_qualidade', whs: 'BRFPE1', dia: s.sem.fim, chave: (s.soRet ? 'idle-semana-returns|' : 'idle-semana|') + s.sem.chave + '|' + (s.fechada ? 'fechada' : s.ateTxt), texto: texto, imagem_png_base64: R.png.b64 }) }), j = null;
     try { j = JSON.parse(r.texto); } catch (e) {}
