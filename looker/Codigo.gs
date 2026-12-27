@@ -35,8 +35,11 @@ function doPost(e) {
 function doGet(e) {
   if (e && e.parameter && e.parameter.ping) return saida({ ok: true, app: 'base-idle-qualidade' });
   if (!podeVer()) return HtmlService.createHtmlOutput('<p style="font-family:sans-serif;padding:40px">Você não tem acesso a este painel. Fale com o Daniel.</p>');
-  return HtmlService.createHtmlOutputFromFile('Painel').setTitle('Idle da Qualidade · BRFPE1').addMetaTag('viewport', 'width=device-width, initial-scale=1');
+  return HtmlService.createTemplateFromFile('Painel').evaluate().setTitle('Idle da Qualidade · BRFPE1').addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
+
+// usado pela página para embutir o logo (arquivo Logo.html, só com o data URI da imagem)
+function include(nome) { return HtmlService.createHtmlOutputFromFile(nome).getContent().trim(); }
 
 function podeVer() {
   var l = String(PropertiesService.getScriptProperties().getProperty('LEITORES') || '').toLowerCase().split(/[,;\s]+/).filter(String);
