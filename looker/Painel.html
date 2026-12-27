@@ -56,7 +56,7 @@
   .chip { display:inline-block; border-radius:6px; padding:3px 8px; font-weight:700; font-size:12px; font-family:Consolas,monospace; }
   .ok { background:#E7F6EC; color:var(--verde); } .med { background:#FEF3C7; color:var(--amb); } .mal { background:#FDE8E8; color:var(--verm); }
   .horas { display:grid; grid-template-columns:repeat(24,1fr); gap:4px; }
-  .horas div { height:64px; border-radius:6px; display:grid; place-items:center; font-weight:700; font-size:12px; font-family:Consolas,monospace; }
+  .horas > div > div { width:100%; font-weight:700; font-size:12px; font-family:Consolas,monospace; }
   .horas small { display:block; text-align:center; color:var(--suave); font-size:11px; font-family:Consolas,monospace; margin-top:4px; }
   table { width:100%; border-collapse:collapse; font-size:13px; }
   th { text-align:left; font-size:11px; color:var(--suave); font-family:Consolas,monospace; padding:8px 6px; background:#F9FAFB; position:sticky; top:0; white-space:nowrap; cursor:pointer; }
@@ -89,6 +89,7 @@ function ddmm(iso) { var p = iso.split('-'); return p[2] + '/' + p[1]; }
 function dt(iso) { var p = iso.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); }
 function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function classe(p) { return p > 0.12 ? 'mal' : p > 0.08 ? 'med' : 'ok'; }
+function rot(t) { return /^scanout$/i.test(t) ? 'Depois do scan out' : /^scanin$/i.test(t) ? 'Entrada (antes da 1ª tarefa)' : /^breakmeal$/i.test(t) ? 'Volta do break' : t; }
 function hoje() { return iso(new Date()); }
 
 google.script.run.withSuccessHandler(function (r) { D = preparar(r); iniciar(); }).withFailureHandler(function (e) { $('app').innerHTML = '<div class="carregando">Não consegui ler a planilha: ' + esc(e.message) + '</div>'; }).dados();
@@ -98,7 +99,7 @@ function preparar(r) {
     return { d: String(x[0]).slice(0, 10), sem: String(x[2]), pes: String(x[5]), lg: String(x[6]), turno: String(x[7]), ret: x[8] === 'Sim', sin: String(x[9]), sout: String(x[10]), cd: +x[11] || 0, brk: +x[12] || 0, base: +x[13] || 0, idle: +x[14] || 0, ri: +x[15] || 0, longos: +x[18] || 0, maior: +x[19] || 0 };
   });
   var ev = r.eventos.filter(function (x) { return x[0]; }).map(function (x) {
-    return { d: String(x[0]).slice(0, 10), sem: String(x[2]), pes: String(x[5]), lg: String(x[6]), turno: String(x[7]), ret: x[8] === 'Sim', ini: String(x[9]), fim: String(x[10]), min: +x[11] || 0, longo: x[12] === 'Sim', ant: String(x[13]), dep: String(x[14]) };
+    return { d: String(x[0]).slice(0, 10), sem: String(x[2]), pes: String(x[5]), lg: String(x[6]), turno: String(x[7]), ret: x[8] === 'Sim', ini: String(x[9]), fim: String(x[10]), min: +x[11] || 0, longo: x[12] === 'Sim', ant: rot(String(x[13])), dep: rot(String(x[14])) };
   });
   var semanas = {};
   dias.forEach(function (x) { var s = semanas[x.sem] = semanas[x.sem] || { k: x.sem, min: x.d, max: x.d }; if (x.d < s.min) s.min = x.d; if (x.d > s.max) s.max = x.d; });

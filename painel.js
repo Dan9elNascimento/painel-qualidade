@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '1.39.0';
+  var VERSAO = '1.39.1';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   // Dois modos no mesmo código: operação (extensão "Painel Qualidade") e gestão (extensão "Qualidade Sup", carrega com ?modo=sup)
   var SCR = document.currentScript, SUP = /[?&]modo=sup\b/.test((SCR && SCR.src) || '') || window.__painelForcarSup === true;
@@ -2850,14 +2850,14 @@
   function isDdmm(iso) { var p = iso.split('-'); return p[2] + '/' + p[1]; }
   var IS_DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
   // eventos de IDLE pelo histórico: começa no 1º IDLE, termina na próxima atividade; guarda de onde veio e pra onde foi
-  function isRotulo(t) { return t === 'logo após o scan in' || t === 'início do turno' ? 'Entrada (antes da 1ª tarefa)' : t === 'volta do break' ? 'Volta do break' : t === 'ainda em idle / scan out' ? 'Sem atividade até o fim do dia' : t; }
+  function isRotulo(t) { return t === 'logo após o scan in' || t === 'início do turno' ? 'Entrada (antes da 1ª tarefa)' : t === 'volta do break' ? 'Volta do break' : t === 'ScanOut' ? 'Depois do scan out' : t === 'ainda em idle / scan out' ? 'Sem atividade até o fim do dia' : t; }
   function isEventos(lista, de, ate) {
     var l = (lista || []).slice().sort(function (a, b) { return a.ctime - b.ctime; }), out = [], cur = null, ant = '';
     for (var i = 0; i < l.length; i++) {
       var ev = l[i], nome = String(ev.act_name || ''), idle = /^idle$/i.test(nome);
       if (idle && !cur) cur = { ini: Math.max(ev.ctime, de), ant: ant || 'Entrada (antes da 1ª tarefa)' };
       else if (!idle && cur) { cur.fim = Math.min(ev.ctime, ate); cur.dep = /^scanout$/i.test(nome) ? 'Saída (bateu scan out)' : /^breakmeal$/i.test(nome) ? 'Break' : nome; if (cur.fim > cur.ini) out.push(cur); cur = null; }
-      if (!idle) ant = /^scanin$/i.test(nome) ? 'Entrada (antes da 1ª tarefa)' : /^breakmeal$/i.test(nome) ? 'Volta do break' : nome;
+      if (!idle) ant = /^scanin$/i.test(nome) ? 'Entrada (antes da 1ª tarefa)' : /^scanout$/i.test(nome) ? 'Depois do scan out' : /^breakmeal$/i.test(nome) ? 'Volta do break' : nome;
     }
     if (cur) { cur.fim = Math.min(ate, Math.floor(Date.now() / 1000)); cur.dep = cur.fim >= Math.floor(Date.now() / 1000) - 60 ? 'Ainda em idle agora' : 'Sem atividade até o fim do dia'; if (cur.fim > cur.ini) out.push(cur); }
     return out;
