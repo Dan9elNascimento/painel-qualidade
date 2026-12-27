@@ -4,7 +4,7 @@
 <base target="_top">
 <meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Caveat:wght@700&display=swap" rel="stylesheet">
 <style>
 /* ============ Tokens ============ */
 :root {
@@ -23,7 +23,7 @@ button, select { font-family:inherit; }
 
 /* ============ Layout ============ */
 .app { display:grid; grid-template-columns:208px 1fr; min-height:100vh; }
-.lado { background:linear-gradient(180deg,var(--lar) 0%,#F05A30 100%); color:#fff; padding:22px 14px; display:flex; flex-direction:column; gap:6px; position:sticky; top:0; height:100vh; }
+.lado { background:linear-gradient(180deg,#EE4D2D 0%,#F25C2E 55%,#F06A35 100%); color:#fff; padding:22px 14px; display:flex; flex-direction:column; gap:6px; position:sticky; top:0; height:100vh; }
 .marca { display:flex; flex-direction:column; align-items:center; gap:8px; padding:4px 0 18px; border-bottom:1px solid rgba(255,255,255,.22); margin-bottom:10px; }
 .marca img { width:92px; height:auto; display:block; }
 .marca span { font-size:11px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; opacity:.92; }
@@ -32,7 +32,7 @@ button, select { font-family:inherit; }
 .nav.on { background:#fff; color:var(--lar-esc); opacity:1; box-shadow:0 1px 3px rgba(0,0,0,.12); }
 .nav svg { width:18px; height:18px; flex:none; }
 .nav-sep { height:1px; background:rgba(255,255,255,.22); margin:10px 4px; }
-.lado .rodlado { margin-top:auto; font-size:11px; line-height:1.5; background:rgba(0,0,0,.12); border-radius:8px; padding:10px 12px; }
+.lado .rodlado { font-size:11px; position:relative; z-index:1; line-height:1.5; background:rgba(0,0,0,.12); border-radius:8px; padding:10px 12px; }
 .lado .rodlado b { display:block; font-size:12px; }
 .conteudo { padding:18px 22px 32px; min-width:0; }
 
@@ -43,7 +43,7 @@ button, select { font-family:inherit; }
 .tit .meta { color:var(--suave); font-size:12px; margin-top:3px; display:flex; gap:10px; flex-wrap:wrap; }
 .tit .meta i { font-style:normal; color:var(--fraco); }
 .filtro { position:relative; display:flex; align-items:center; background:#fff; border:1px solid var(--borda); border-radius:9px; box-shadow:var(--sombra); height:38px; padding-left:34px; }
-.filtro svg { position:absolute; left:10px; width:16px; height:16px; color:var(--lar); pointer-events:none; }
+.filtro svg { position:absolute; left:10px; width:18px; height:18px; pointer-events:none; }
 .filtro select { appearance:none; -webkit-appearance:none; border:0; background:transparent; height:36px; padding:0 30px 0 2px; font-size:13px; font-weight:600; color:var(--txt); cursor:pointer; outline:none; max-width:250px; }
 .filtro::after { content:""; position:absolute; right:12px; top:15px; width:6px; height:6px; border-right:2px solid var(--graf); border-bottom:2px solid var(--graf); transform:rotate(45deg); pointer-events:none; }
 .filtro:hover { border-color:#D0D5DD; }
@@ -62,7 +62,7 @@ button, select { font-family:inherit; }
 .limpar { border:0; background:transparent; color:var(--lar-esc); font-weight:600; font-size:12px; cursor:pointer; margin-left:auto; }
 
 /* ============ Resumo executivo ============ */
-.resumo { background:linear-gradient(100deg,var(--lar) 0%,var(--lar2) 100%); color:#fff; border-radius:12px; padding:16px 20px; display:grid; grid-template-columns:minmax(260px,1.35fr) repeat(3,minmax(120px,.7fr)) minmax(250px,1.1fr); align-items:center; box-shadow:0 4px 14px rgba(238,77,45,.22); margin-bottom:14px; }
+.resumo { background:linear-gradient(100deg,var(--lar) 0%,var(--lar2) 100%); color:#fff; border-radius:12px; padding:16px 20px; display:grid; grid-template-columns:minmax(330px,1.5fr) repeat(3,minmax(120px,.7fr)) minmax(250px,1.1fr); align-items:center; box-shadow:0 4px 14px rgba(238,77,45,.22); margin-bottom:14px; }
 .resumo > div { padding:0 16px; }
 .resumo > div + div { border-left:1px solid rgba(255,255,255,.28); }
 .resumo > div:first-child { padding-left:0; }
@@ -204,6 +204,53 @@ body.foto thead th, body.foto tbody tr td:first-child, body.foto thead th:first-
 body.foto .so-foto { display:flex !important; }
 .so-foto { display:none !important; }
 
+/* ===== Desenhos ===== */
+.mascote { margin-top:auto; display:flex; flex-direction:column; align-items:center; gap:4px; padding:10px 0 8px; position:relative; }
+.mascote svg.boneco { width:118px; height:auto; filter:drop-shadow(0 6px 10px rgba(120,30,0,.25)); animation:flutua 3.6s ease-in-out infinite; overflow:visible; }
+.mascote .braco { transform-origin:96px 70px; transform-box:view-box; animation:acena 2.6s ease-in-out infinite; }
+.mascote .olho { animation:pisca 4.5s infinite; transform-origin:center; transform-box:fill-box; }
+.mascote .frase { font-family:Caveat,cursive; font-size:25px; line-height:1; text-align:center; transform:rotate(-4deg); margin-top:6px; }
+.mascote .risco { width:76px; height:10px; margin-top:-2px; }
+.lado { overflow:hidden; }
+.lado::before { content:""; position:absolute; left:-70px; bottom:-70px; width:230px; height:230px; border-radius:50%; background:rgba(255,255,255,.08); pointer-events:none; }
+.lado::after { content:""; position:absolute; right:-80px; top:44%; width:170px; height:170px; border-radius:50%; background:rgba(255,255,255,.06); pointer-events:none; }
+.topo { position:relative; }
+.deco-sacola { position:absolute; left:470px; top:-16px; width:76px; opacity:.16; transform:rotate(-8deg); pointer-events:none; }
+.deco-sacola svg { width:100%; height:auto; animation:flutua 5s ease-in-out infinite; }
+.resumo { position:relative; overflow:hidden; }
+.resumo.com-logo { padding-right:112px; }
+.resumo .deco-logo { position:absolute; right:18px; top:50%; width:72px; margin-top:-41px; transform:rotate(8deg); filter:drop-shadow(0 6px 12px rgba(120,30,0,.3)); animation:flutua 4.2s ease-in-out infinite; }
+.resumo .faisca { position:absolute; right:10px; top:8px; width:30px; }
+.r-ico.ouro { background:transparent; width:48px; height:48px; }
+.r-ico.ouro svg { width:46px; height:46px; filter:drop-shadow(0 2px 3px rgba(120,40,0,.35)); }
+.kpi .l svg { width:22px; height:22px; opacity:1; }
+.card-h .ico.cor { background:transparent; }
+.card-h .ico.cor svg { width:27px; height:27px; }
+.seg button svg { width:15px; height:15px; vertical-align:-2px; margin-right:6px; }
+
+/* ===== Animações ===== */
+@keyframes flutua { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-6px); } }
+@keyframes acena { 0%,100% { transform:rotate(0); } 12% { transform:rotate(-24deg); } 26% { transform:rotate(4deg); } 40% { transform:rotate(-18deg); } 55% { transform:rotate(0); } }
+@keyframes pisca { 0%,92%,100% { transform:scaleY(1); } 95% { transform:scaleY(.1); } }
+@keyframes sobe { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:none; } }
+@keyframes cresce { from { transform:scaleY(0); } to { transform:scaleY(1); } }
+@keyframes estica { from { width:0; } }
+@keyframes surge { from { opacity:0; transform:scale(.6); } to { opacity:1; transform:none; } }
+@keyframes pulsa { 0% { box-shadow:0 0 0 0 rgba(255,255,255,.75); } 70% { box-shadow:0 0 0 12px rgba(255,255,255,0); } 100% { box-shadow:0 0 0 0 rgba(255,255,255,0); } }
+.anim .resumo, .anim .card, .anim .diasbar { animation:sobe .55s cubic-bezier(.2,.8,.2,1) both; }
+.anim .grade .card:nth-child(2) { animation-delay:.08s; } .anim .grade .card:nth-child(3) { animation-delay:.16s; }
+.gdias .bar { transform-origin:bottom; animation:cresce .7s cubic-bezier(.2,.8,.2,1) both; }
+.hb .tr div { animation:estica .8s cubic-bezier(.2,.8,.2,1) both; }
+.trilho-meta .f { animation:estica 1s cubic-bezier(.2,.8,.2,1) both; }
+.hm .c { animation:surge .35s ease-out both; }
+.rk .it { animation:sobe .4s ease-out both; }
+.aprov .sel { animation:pulsa 2.2s infinite; }
+.card { transition:box-shadow .2s; }
+.card:hover { box-shadow:0 6px 18px rgba(16,24,40,.08); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
+body.foto *, body.foto *::before, body.foto *::after { animation:none !important; transition:none !important; }
+body.foto .deco-sacola { display:none; }
+
 @media (max-width:1400px) { .resumo { grid-template-columns:1fr 1fr 1fr; row-gap:14px; } .resumo > div:nth-child(4) { border-left:0; padding-left:0; } }
 @media (max-width:1200px) { .grade { grid-template-columns:1fr 1fr; } .grade > .card:first-child { grid-column:1 / -1; } }
 @media (max-width:980px) { .app { grid-template-columns:1fr; } .lado { position:static; height:auto; flex-direction:row; flex-wrap:wrap; align-items:center; } .marca { flex-direction:row; border:0; padding:0; margin:0 12px 0 0; } .marca img { width:44px; } .nav { width:auto; } .nav-sep, .rodlado { display:none; } .grade { grid-template-columns:1fr; } .resumo { grid-template-columns:1fr 1fr; } .resumo > div { border-left:0 !important; padding-left:0; } }
@@ -219,6 +266,24 @@ body.foto .so-foto { display:flex !important; }
     <button class="nav" id="navImg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>Gerar imagem</button>
     <button class="nav" id="navCsv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></svg>Exportar eventos</button>
     <button class="nav" id="navAtu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>Recarregar dados</button>
+    <div class="mascote">
+      <svg class="boneco" viewBox="0 0 120 118" aria-hidden="true">
+        <ellipse cx="58" cy="112" rx="34" ry="5" fill="rgba(0,0,0,.14)"/>
+        <path d="M38 38c0-13 9-22 20-22s20 9 20 22" fill="none" stroke="#FFE0D3" stroke-width="7" stroke-linecap="round"/>
+        <path d="M20 38h76l-7 62a8 8 0 0 1-8 7H35a8 8 0 0 1-8-7Z" fill="#FFFFFF"/>
+        <path d="M20 38h76l-1.2 10H21.2Z" fill="#FFE0D3"/>
+        <g class="braco"><path d="M94 70c8-3 13-10 15-18" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" fill="none"/><circle cx="110" cy="49" r="7" fill="#FFFFFF"/><path d="M107 44.5l2-3.5M111 44l1.5-3.2" stroke="#F4A486" stroke-width="1.6" stroke-linecap="round"/></g>
+        <path d="M24 72c-7-1-11 4-12 10" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" fill="none"/>
+        <ellipse class="olho" cx="46" cy="64" rx="5" ry="6.5" fill="#1B2433"/>
+        <ellipse class="olho" cx="70" cy="64" rx="5" ry="6.5" fill="#1B2433"/>
+        <circle cx="47.6" cy="61.5" r="1.8" fill="#fff"/><circle cx="71.6" cy="61.5" r="1.8" fill="#fff"/>
+        <ellipse cx="38" cy="76" rx="5.5" ry="3.4" fill="#FFB4A0"/><ellipse cx="78" cy="76" rx="5.5" ry="3.4" fill="#FFB4A0"/>
+        <path d="M47 76c3 9 19 9 22 0Z" fill="#E8432A"/><path d="M51 81c2.6 2.2 11.4 2.2 14 0" stroke="#FF8A70" stroke-width="3" stroke-linecap="round" fill="none"/>
+        <path d="M56 92l4 3 4-3" stroke="#FFE0D3" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div class="frase">Rumo aos 92%!</div>
+      <svg class="risco" viewBox="0 0 76 10"><path d="M2 7c20-5 48-6 72-3" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>
+    </div>
     <div class="rodlado"><b>Meta ≥ 92%</b>Aproveitamento = 100% − média do % de idle de cada pessoa.<br><span id="rodAt"></span></div>
   </aside>
   <main class="conteudo" id="app"><div class="carregando"><div><div class="spin"></div>Carregando os dados da planilha…</div></div></main>
@@ -226,9 +291,25 @@ body.foto .so-foto { display:flex !important; }
 <div id="tip"></div>
 <script>
 /* ================= Estado e utilitários ================= */
-var META = 0.92, LIM = 0.08, D = null;
+var META = 0.92, LIM = 0.08, D = null, LOGO = document.querySelector('.marca img').getAttribute('src');
 var est = { esc: 'G', sem: '', dia: '', turno: '', pessoa: '', ord: 'p', dir: -1 };
 var DS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+var ART = {
+  trofeu: '<svg viewBox="0 0 48 48"><defs><linearGradient id="gOuro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD24C"/><stop offset="1" stop-color="#F59E0B"/></linearGradient></defs><path d="M14 6h20v12a10 10 0 0 1-20 0V6Z" fill="url(#gOuro)"/><path d="M14 9H7v4a7 7 0 0 0 7 7M34 9h7v4a7 7 0 0 1-7 7" fill="none" stroke="#F59E0B" stroke-width="3.2" stroke-linecap="round"/><path d="M21 28h6v7h-6z" fill="#F59E0B"/><rect x="14" y="35" width="20" height="6" rx="2" fill="#B45309"/><path d="M19 10v7" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".7"/></svg>',
+  raio: '<svg viewBox="0 0 24 24"><path d="M13.5 1.5 4 14h7l-1.5 8.5L20 9.5h-7l.5-8Z" fill="#FFD24C" stroke="#F59E0B" stroke-width="1" stroke-linejoin="round"/></svg>',
+  cal: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3" fill="#fff" opacity=".95"/><rect x="3" y="5" width="18" height="5" rx="2" fill="#FFD7C9"/><path d="M8 3v4M16 3v4" stroke="#fff" stroke-width="2" stroke-linecap="round"/><g fill="#EE4D2D"><rect x="6.5" y="12.5" width="3" height="2.5" rx=".6"/><rect x="10.5" y="12.5" width="3" height="2.5" rx=".6"/><rect x="14.5" y="12.5" width="3" height="2.5" rx=".6"/><rect x="6.5" y="16.5" width="3" height="2.5" rx=".6"/><rect x="10.5" y="16.5" width="3" height="2.5" rx=".6"/></g></svg>',
+  rel: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#fff" opacity=".95"/><path d="M12 6.5V12l3.5 2.2" stroke="#EE4D2D" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>',
+  barras: '<svg viewBox="0 0 26 26"><defs><linearGradient id="gLar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF8A4C"/><stop offset="1" stop-color="#EE4D2D"/></linearGradient></defs><rect x="2" y="13" width="5.5" height="11" rx="1.5" fill="url(#gLar)"/><rect x="10.2" y="8" width="5.5" height="16" rx="1.5" fill="url(#gLar)"/><rect x="18.5" y="2" width="5.5" height="22" rx="1.5" fill="url(#gLar)"/></svg>',
+  pino: '<svg viewBox="0 0 26 26"><path d="M13 24s-8-7-8-13a8 8 0 0 1 16 0c0 6-8 13-8 13Z" fill="#EE4D2D"/><circle cx="13" cy="11" r="3.2" fill="#fff"/><path d="M6 23c2-1.6 4.4-2 7-2s5 .4 7 2" stroke="#F7A07E" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
+  relogio: '<svg viewBox="0 0 26 26"><circle cx="13" cy="13" r="11" fill="#FFE4D8"/><circle cx="13" cy="13" r="8.5" fill="none" stroke="#EE4D2D" stroke-width="2.2"/><path d="M13 8.5V13l3 2" stroke="#EE4D2D" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>',
+  pessoas: '<svg viewBox="0 0 26 26"><circle cx="9.5" cy="8.5" r="4" fill="#1B2433"/><path d="M2 22a7.5 7.5 0 0 1 15 0Z" fill="#1B2433"/><circle cx="18" cy="9.5" r="3.2" fill="#EE4D2D"/><path d="M15 21.5a6 6 0 0 1 9.5-4.8V22h-9.5Z" fill="#EE4D2D"/></svg>',
+  lista: '<svg viewBox="0 0 26 26"><rect x="3" y="3" width="20" height="20" rx="4" fill="#FFE4D8"/><path d="M8 9h10M8 13h10M8 17h6" stroke="#EE4D2D" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  calF: '<svg viewBox="0 0 24 24" fill="none" stroke="#1B2433" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M7.5 14h2M11 14h2M14.5 14h2M7.5 17.5h2M11 17.5h2" stroke-width="2.2"/></svg>',
+  solF: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.6" fill="#FDB022"/><g stroke="#FDB022" stroke-width="2.2" stroke-linecap="round"><path d="M12 2v2.4M12 19.6V22M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M2 12h2.4M19.6 12H22M4.9 19.1l1.7-1.7M17.4 6.6l1.7-1.7"/></g></svg>',
+  pesF: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.6" fill="#1B2433"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0Z" fill="#1B2433"/><circle cx="17" cy="9" r="2.8" fill="#1B2433" opacity=".55"/><path d="M15 19.5a5.5 5.5 0 0 1 7-5.3V20h-7Z" fill="#1B2433" opacity=".55"/></svg>',
+  sacola: '<svg viewBox="0 0 80 84"><path d="M26 26c0-9 6-16 14-16s14 7 14 16" fill="none" stroke="#EE4D2D" stroke-width="6" stroke-linecap="round"/><path d="M10 26h60l-5 50a6 6 0 0 1-6 5H21a6 6 0 0 1-6-5Z" fill="#EE4D2D"/></svg>',
+  faisca: '<svg viewBox="0 0 30 30" fill="none" stroke="#FFD24C" stroke-width="3" stroke-linecap="round"><path d="M15 3v6M24 7l-4 4M27 16h-6"/></svg>'
+};
 var ICO = {
   trof: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>',
   pes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg>',
@@ -334,11 +415,11 @@ function desenhar() {
   /* --- cabeçalho --- */
   var turnos = {}, pessoas = {};
   D.dias.filter(function (x) { return x.sem === S.k && (!R || x.ri > 0); }).forEach(function (x) { if (x.turno) turnos[x.turno] = 1; pessoas[x.lg] = x.pes; });
-  h += '<div class="topo"><div class="tit"><h1>Idle da Qualidade – BRFPE1</h1><div class="meta"><span>Supervisora: Isabel</span><i>•</i><span>Visão ' + nomeEsc + (R ? ' (só atividades RI)' : '') + '</span><i>•</i><span>Atualizado em ' + new Date(D.em).toLocaleString('pt-BR').slice(0, 17).replace(',', ' às') + '</span></div></div>';
-  h += '<div class="filtro sem-foto" data-tip="Semana de domingo a sábado">' + ICO.cal + '<select id="fSem">' + D.semanas.map(function (s) { return '<option value="' + s.k + '"' + (s.k === S.k ? ' selected' : '') + '>Semana ' + s.k.split('-')[1].replace('W', '') + ' · ' + ddmm(s.dias[0]) + ' a ' + ddmm(s.dias[6]) + (s.aberta ? ' (atual)' : '') + '</option>'; }).join('') + '</select></div>';
-  h += '<div class="filtro sem-foto">' + ICO.sol + '<select id="fTurno"><option value="">Turno: Todos</option>' + Object.keys(turnos).sort().map(function (t) { return '<option value="' + esc(t) + '"' + (t === est.turno ? ' selected' : '') + '>Turno: ' + esc(t) + '</option>'; }).join('') + '</select></div>';
-  h += '<div class="filtro sem-foto">' + ICO.user + '<select id="fPes"><option value="">Colaborador: Todos</option>' + Object.keys(pessoas).sort(function (a, b) { return pessoas[a].localeCompare(pessoas[b]); }).map(function (k) { return '<option value="' + esc(k) + '"' + (k === est.pessoa ? ' selected' : '') + '>' + esc(pessoas[k]) + '</option>'; }).join('') + '</select></div>';
-  h += '<div class="seg"><button id="sG"' + (R ? '' : ' class="on"') + '>Geral</button><button id="sR"' + (R ? ' class="on"' : '') + '>Returns</button></div></div>';
+  h += '<div class="topo"><div class="deco-sacola">' + ART.sacola + '</div><div class="tit"><h1>Idle da Qualidade – BRFPE1</h1><div class="meta"><span>Supervisora: Isabel</span><i>•</i><span>Visão ' + nomeEsc + (R ? ' (só atividades RI)' : '') + '</span><i>•</i><span>Atualizado em ' + new Date(D.em).toLocaleString('pt-BR').slice(0, 17).replace(',', ' às') + '</span></div></div>';
+  h += '<div class="filtro sem-foto" data-tip="Semana de domingo a sábado">' + ART.calF + '<select id="fSem">' + D.semanas.map(function (s) { return '<option value="' + s.k + '"' + (s.k === S.k ? ' selected' : '') + '>Semana ' + s.k.split('-')[1].replace('W', '') + ' · ' + ddmm(s.dias[0]) + ' a ' + ddmm(s.dias[6]) + (s.aberta ? ' (atual)' : '') + '</option>'; }).join('') + '</select></div>';
+  h += '<div class="filtro sem-foto">' + ART.solF + '<select id="fTurno"><option value="">Turno: Todos</option>' + Object.keys(turnos).sort().map(function (t) { return '<option value="' + esc(t) + '"' + (t === est.turno ? ' selected' : '') + '>Turno: ' + esc(t) + '</option>'; }).join('') + '</select></div>';
+  h += '<div class="filtro sem-foto">' + ART.pesF + '<select id="fPes"><option value="">Colaborador: Todos</option>' + Object.keys(pessoas).sort(function (a, b) { return pessoas[a].localeCompare(pessoas[b]); }).map(function (k) { return '<option value="' + esc(k) + '"' + (k === est.pessoa ? ' selected' : '') + '>' + esc(pessoas[k]) + '</option>'; }).join('') + '</select></div>';
+  h += '<div class="seg"><button id="sG"' + (R ? '' : ' class="on"') + '>' + ICO.bar + 'Geral</button><button id="sR"' + (R ? ' class="on"' : '') + '>Returns</button></div></div>';
 
   /* --- dias --- */
   var valDia = S.dias.map(function (d) { var pp = porPessoa(todas.filter(function (x) { return x.d === d; })); return { a: aproveitamento(pp), n: pp.length, idle: pp.reduce(function (s, p) { return s + p.idle; }, 0) }; });
@@ -349,12 +430,12 @@ function desenhar() {
 
   /* --- resumo executivo --- */
   var bate = aprov != null && aprov >= META, larg = aprov == null ? 0 : Math.max(0, Math.min(1, (aprov - 0.8) / 0.2)), mPos = (META - 0.8) / 0.2;
-  h += '<div class="resumo">';
-  h += '<div class="r-tit"><div class="r-ico">' + ICO.trof + '</div><div><h2>' + nomeEsc + ' · ' + esc(periodo) + '</h2><div class="lin">Média de idle do pessoal <span class="tag ' + (mIdle > LIM ? 'mau' : 'bom') + '" data-tip="Média do % de idle de cada pessoa (cada uma pesa igual)">' + pc(mIdle) + '</span>' + (est.dia ? '' : 'vs ' + (A ? A.k.split('-')[1] : 'sem. ant.') + ' <span class="tag ' + (dpp == null ? 'neu' : dpp < 0 ? 'mau' : 'bom') + '" data-tip="Variação do aproveitamento em pontos percentuais">' + (dpp == null ? '—' : (dpp > 0 ? '▲ +' : dpp < 0 ? '▼ ' : '') + dpp.toFixed(1).replace('.', ',') + ' pp') + '</span>') + '</div></div></div>';
-  h += '<div class="kpi" data-tip="Pessoas com % de idle acima de 8% no período"><div class="l">' + ICO.raio + 'Acima de 8%</div><div class="v">' + acima + ' <span style="font-size:14px;opacity:.85">de ' + ps.length + '</span></div><div class="s">' + (acima ? 'precisam de atenção' : 'todos dentro do limite') + '</div></div>';
-  h += '<div class="kpi" data-tip="Idles que passaram do limite configurado no painel (eventos longos)"><div class="l">' + ICO.cal + 'Eventos longos</div><div class="v">' + longos + '</div><div class="s">' + evs.length + ' eventos no total</div></div>';
-  h += '<div class="kpi" data-tip="Soma do tempo em idle de todo o pessoal"><div class="l">' + ICO.rel + 'Em idle</div><div class="v">' + hm(totIdle) + '</div><div class="s">' + ps.length + ' pessoas no período</div></div>';
-  h += '<div><div class="aprov"><div class="sel">' + (aprov == null ? '' : bate ? ICO.ok : ICO.x) + '</div><div><div class="v">' + pc(aprov) + '</div><div class="l">Aproveitamento (meta ≥ 92%)' + (R ? ' · só RI' : '') + '</div></div></div>';
+  h += '<div class="resumo com-logo"><img class="deco-logo" src="' + LOGO + '" alt=""><span class="faisca">' + ART.faisca + '</span>';
+  h += '<div class="r-tit"><div class="r-ico ouro">' + ART.trofeu + '</div><div><h2>' + nomeEsc + ' · ' + esc(periodo) + '</h2><div class="lin">Média de idle do pessoal <span class="tag ' + (mIdle > LIM ? 'mau' : 'bom') + '" data-tip="Média do % de idle de cada pessoa (cada uma pesa igual)">' + pc(mIdle) + '</span>' + (est.dia ? '' : 'vs ' + (A ? A.k.split('-')[1] : 'sem. ant.') + ' <span class="tag ' + (dpp == null ? 'neu' : dpp < 0 ? 'mau' : 'bom') + '" data-tip="Variação do aproveitamento em pontos percentuais">' + (dpp == null ? '—' : (dpp > 0 ? '▲ +' : dpp < 0 ? '▼ ' : '') + dpp.toFixed(1).replace('.', ',') + ' pp') + '</span>') + '</div></div></div>';
+  h += '<div class="kpi" data-tip="Pessoas com % de idle acima de 8% no período"><div class="l">' + ART.raio + 'Acima de 8%</div><div class="v">' + acima + ' <span style="font-size:14px;opacity:.85">de ' + ps.length + '</span></div><div class="s">' + (acima ? 'precisam de atenção' : 'todos dentro do limite') + '</div></div>';
+  h += '<div class="kpi" data-tip="Idles que passaram do limite configurado no painel (eventos longos)"><div class="l">' + ART.cal + 'Eventos longos</div><div class="v">' + longos + '</div><div class="s">' + evs.length + ' eventos no total</div></div>';
+  h += '<div class="kpi" data-tip="Soma do tempo em idle de todo o pessoal"><div class="l">' + ART.rel + 'Em idle</div><div class="v">' + hm(totIdle) + '</div><div class="s">' + ps.length + ' pessoas no período</div></div>';
+  h += '<div><div class="aprov"><div class="sel">' + (aprov == null ? '' : bate ? ICO.ok : ICO.x) + '</div><div><div class="v" data-cnt="' + (aprov == null ? '' : aprov) + '">' + pc(aprov) + '</div><div class="l">Aproveitamento (meta ≥ 92%)' + (R ? ' · só RI' : '') + '</div></div></div>';
   h += '<div class="trilho-meta" data-tip="Escala de 80% a 100% · linha = meta de 92%"><div class="f" style="width:' + (larg * 100) + '%"></div><div class="m" style="left:' + (mPos * 100) + '%"><span>92%</span></div></div></div>';
   h += '</div>';
 
@@ -364,12 +445,12 @@ function desenhar() {
   var vs = valDia.map(function (v) { return v.a; }).filter(function (v) { return v != null; }), mn = Math.min.apply(null, vs.concat([META])), base = Math.max(0, Math.floor((mn - 0.03) * 50) / 50);
   var y = function (v) { return Math.max(0, (v - base) / (1 - base) * 100); }, ticks = [], passo = (1 - base) > 0.12 ? 0.04 : 0.02;
   for (var t = base; t <= 1.0001; t += passo) ticks.push(t);
-  h += '<div class="card"><div class="card-h"><div class="ico">' + ICO.bar + '</div><div><h3>Aproveitamento por dia</h3><p>Clique na barra para detalhar o dia</p></div></div><div class="gdias">';
+  h += '<div class="card"><div class="card-h"><div class="ico cor">' + ART.barras + '</div><div><h3>Aproveitamento por dia</h3><p>Clique na barra para detalhar o dia</p></div></div><div class="gdias">';
   ticks.forEach(function (t) { if (Math.abs(t - META) < 0.005) return; h += '<div class="eixo" style="bottom:' + y(t) + '%"><span>' + Math.round(t * 100) + '%</span></div>'; });
   h += '<div class="meta" style="bottom:' + y(META) + '%"><span>92%</span></div><div class="cols">';
   S.dias.forEach(function (d, i) {
     var v = valDia[i].a, cor = v == null ? '' : v < META ? 'linear-gradient(180deg,#F04438,#D92D20)' : 'linear-gradient(180deg,#F26B3A,#EE4D2D)';
-    h += '<div class="col" data-dia="' + d + '"' + (v == null ? '' : ' data-tip="<b>' + DS[i] + ' ' + ddmm(d) + '</b><br>Aproveitamento: ' + pc(v) + (v < META ? ' (abaixo da meta)' : '') + '<br>Média de idle: ' + pc(1 - v) + '<br>' + valDia[i].n + ' pessoas · ' + hm(valDia[i].idle) + ' em idle"') + '>' + (v == null ? '<div class="val" style="color:var(--fraco)">—</div>' : '<div class="val ' + (v < META ? 'c-cr' : '') + '">' + pc(v) + '</div><div class="bar" style="height:' + y(v) + '%;background:' + cor + (est.dia && est.dia !== d ? ';opacity:.3' : '') + '"></div>') + '</div>';
+    h += '<div class="col" data-dia="' + d + '"' + (v == null ? '' : ' data-tip="<b>' + DS[i] + ' ' + ddmm(d) + '</b><br>Aproveitamento: ' + pc(v) + (v < META ? ' (abaixo da meta)' : '') + '<br>Média de idle: ' + pc(1 - v) + '<br>' + valDia[i].n + ' pessoas · ' + hm(valDia[i].idle) + ' em idle"') + '>' + (v == null ? '<div class="val" style="color:var(--fraco)">—</div>' : '<div class="val ' + (v < META ? 'c-cr' : '') + '">' + pc(v) + '</div><div class="bar" style="animation-delay:' + (i * 0.06) + 's;height:' + y(v) + '%;background:' + cor + (est.dia && est.dia !== d ? ';opacity:.3' : '') + '"></div>') + '</div>';
   });
   h += '</div></div><div class="rot">' + S.dias.map(function (d, i) { return '<div>' + DS[i] + '<small>' + ddmm(d) + '</small></div>'; }).join('') + '</div>';
   h += '<div class="legenda"><span><i style="background:var(--lar)"></i>Na meta</span><span><i style="background:var(--verm)"></i>Abaixo da meta</span><span><i style="background:var(--navy);height:2px;vertical-align:3px"></i>Meta 92%</span></div></div>';
@@ -377,7 +458,7 @@ function desenhar() {
   // de onde caíram
   var ants = {}; evs.forEach(function (e) { var o = ants[e.ant] = ants[e.ant] || { m: 0, n: 0, p: {} }; o.m += e.min; o.n++; o.p[e.lg] = 1; });
   var ka = Object.keys(ants).sort(function (a, b) { return ants[b].m - ants[a].m; }), totA = ka.reduce(function (a, k) { return a + ants[k].m; }, 0);
-  h += '<div class="card"><div class="card-h"><div class="ico">' + ICO.pin + '</div><div><h3>De onde caíram em idle</h3><p>Atividade logo antes do idle · tempo e participação</p></div></div><div class="hb">';
+  h += '<div class="card"><div class="card-h"><div class="ico cor">' + ART.pino + '</div><div><h3>De onde caíram em idle</h3><p>Atividade logo antes do idle · tempo e participação</p></div></div><div class="hb">';
   if (!ka.length) h += '<div class="vazio">Sem eventos de idle no filtro.</div>';
   ka.slice(0, 9).forEach(function (k) {
     var o = ants[k], q = o.m / totA;
@@ -387,10 +468,10 @@ function desenhar() {
 
   // ranking
   var rk = ps.slice().sort(function (a, b) { return b.p - a.p || b.idle - a.idle; });
-  h += '<div class="card"><div class="card-h"><div class="ico">' + ICO.trof + '</div><div><h3>Maior % de idle</h3><p>Colaboradores com maior índice no período · clique para filtrar</p></div></div><div class="rk">';
+  h += '<div class="card"><div class="card-h"><div class="ico cor">' + ART.trofeu + '</div><div><h3>Maior % de idle</h3><p>Colaboradores com maior índice no período · clique para filtrar</p></div></div><div class="rk">';
   if (!rk.length) h += '<div class="vazio">Ninguém no filtro.</div>';
   rk.slice(0, 9).forEach(function (p, i) {
-    h += '<div class="it' + (est.pessoa === p.lg ? ' sel' : '') + '" data-pes="' + esc(p.lg) + '" data-tip="<b>' + attr(p.nome) + '</b> · ' + attr(p.turno || '—') + '<br>' + hm(p.idle) + ' em idle de ' + hm(p.base) + (R ? ' em RI' : ' trabalhadas') + '<br>% idle ' + pc(p.p) + ' · aproveitamento ' + pc(1 - p.p) + '<br>' + p.dias + ' dia(s) · ' + p.longos + ' evento(s) longo(s)"><div class="pos' + (i < 3 ? ' p' + (i + 1) : '') + '">' + (i + 1) + '</div><div class="nm">' + esc(p.nome) + '<small>' + esc(p.turno || '—') + ' · ' + p.dias + ' dia(s)</small></div><div class="tm">' + hm(p.idle) + '</div><span class="chip ' + nivel(p.p) + '">' + pc(p.p) + '</span></div>';
+    h += '<div style="animation-delay:' + (i * 0.04) + 's" class="it' + (est.pessoa === p.lg ? ' sel' : '') + '" data-pes="' + esc(p.lg) + '" data-tip="<b>' + attr(p.nome) + '</b> · ' + attr(p.turno || '—') + '<br>' + hm(p.idle) + ' em idle de ' + hm(p.base) + (R ? ' em RI' : ' trabalhadas') + '<br>% idle ' + pc(p.p) + ' · aproveitamento ' + pc(1 - p.p) + '<br>' + p.dias + ' dia(s) · ' + p.longos + ' evento(s) longo(s)"><div class="pos' + (i < 3 ? ' p' + (i + 1) : '') + '">' + (i + 1) + '</div><div class="nm">' + esc(p.nome) + '<small>' + esc(p.turno || '—') + ' · ' + p.dias + ' dia(s)</small></div><div class="tm">' + hm(p.idle) + '</div><span class="chip ' + nivel(p.p) + '">' + pc(p.p) + '</span></div>';
   });
   h += '</div></div></div>';
 
@@ -405,14 +486,14 @@ function desenhar() {
   var mxC = 1, mxT = Math.max.apply(null, totH) || 1; dlist.forEach(function (d) { mat[d].forEach(function (c) { if (c.m > mxC) mxC = c.m; }); });
   var pico = totH.indexOf(Math.max.apply(null, totH));
   var cor = function (m, mx) { if (m < 0.5) return ['#F9FAFB', 'var(--fraco)']; var f = m / mx; return f < 0.2 ? ['#FFF1EC', '#B93815'] : f < 0.4 ? ['#FDCDB9', '#93370D'] : f < 0.6 ? ['#F79065', '#fff'] : f < 0.8 ? ['#EE4D2D', '#fff'] : ['#B42318', '#fff']; };
-  h += '<div class="card" style="margin-bottom:14px"><div class="card-h"><div class="ico">' + ICO.rel + '</div><div><h3>Quando o idle acontece</h3><p>Minutos em idle por hora do dia, somando o pessoal' + (totH[pico] ? ' · pico <b style="color:var(--lar-esc)">' + String(pico).padStart(2, '0') + 'h–' + String((pico + 1) % 24).padStart(2, '0') + 'h</b> com ' + hm(totH[pico]) : '') + '</p></div></div><div class="hm"><div></div>';
+  h += '<div class="card" style="margin-bottom:14px"><div class="card-h"><div class="ico cor">' + ART.relogio + '</div><div><h3>Quando o idle acontece</h3><p>Minutos em idle por hora do dia, somando o pessoal' + (totH[pico] ? ' · pico <b style="color:var(--lar-esc)">' + String(pico).padStart(2, '0') + 'h–' + String((pico + 1) % 24).padStart(2, '0') + 'h</b> com ' + hm(totH[pico]) : '') + '</p></div>' + (dlist.length > 1 ? '<div class="acao sem-foto"><button class="btn" id="hmTog">' + (est.hmDias ? 'Ver só o total' : 'Ver por dia') + '</button></div>' : '') + '</div><div class="hm"><div></div>';
   for (var hh2 = 0; hh2 < 24; hh2++) h += '<div class="h">' + String(hh2).padStart(2, '0') + 'h</div>';
   if (dlist.length > 1) {
     h += '<div class="d tot">Total</div>';
-    totH.forEach(function (m, i) { var c = cor(m, mxT); h += '<div class="c tot" style="height:36px;background:' + c[0] + ';color:' + c[1] + '" data-tip="<b>Semana · ' + String(i).padStart(2, '0') + 'h–' + String((i + 1) % 24).padStart(2, '0') + 'h</b><br>' + hm(m) + ' em idle<br>' + nH[i] + ' eventos começaram nessa hora">' + (m >= 0.5 ? Math.round(m) : '') + '</div>'; });
-    h += '<div class="sep"></div>';
+    totH.forEach(function (m, i) { var c = cor(m, mxT); h += '<div class="c tot" style="animation-delay:' + (i * 0.02) + 's;height:36px;background:' + c[0] + ';color:' + c[1] + '" data-tip="<b>Semana · ' + String(i).padStart(2, '0') + 'h–' + String((i + 1) % 24).padStart(2, '0') + 'h</b><br>' + hm(m) + ' em idle<br>' + nH[i] + ' eventos começaram nessa hora">' + (m >= 0.5 ? Math.round(m) : '') + '</div>'; });
+    if (est.hmDias) h += '<div class="sep"></div>';
   }
-  dlist.forEach(function (d) {
+  if (dlist.length === 1 || est.hmDias) dlist.forEach(function (d) {
     var di = S.dias.indexOf(d); h += '<div class="d">' + DS[di] + '<small>' + ddmm(d) + '</small></div>';
     mat[d].forEach(function (c, i) { var k3 = cor(c.m, mxC); h += '<div class="c" style="background:' + k3[0] + ';color:' + k3[1] + '" data-tip="<b>' + DS[di] + ' ' + ddmm(d) + ' · ' + String(i).padStart(2, '0') + 'h–' + String((i + 1) % 24).padStart(2, '0') + 'h</b><br>' + hm(c.m) + ' em idle<br>' + c.n + ' eventos começaram nessa hora">' + (c.m >= 0.5 ? Math.round(c.m) : '') + '</div>'; });
   });
@@ -433,7 +514,7 @@ function desenhar() {
   });
   var ok = est.ord === 'p' ? 'pp' : est.ord;
   lin.sort(function (x1, x2) { var v1 = x1[ok], v2 = x2[ok]; if (v1 == null) return 1; if (v2 == null) return -1; return (typeof v1 === 'string' ? v1.localeCompare(v2) : v1 - v2) * est.dir || x2.pp - x1.pp; });
-  h += '<div class="card" style="margin-bottom:14px"><div class="card-h"><div class="ico">' + ICO.pes + '</div><div><h3>Desempenho por colaborador</h3><p>' + (est.dia ? 'Dia ' + ddmm(est.dia) : 'Semana') + ' · aproveitamento = 100% − % idle · clique no cabeçalho para ordenar' + (est.dia ? '' : ' · dias: minutos em idle (cor = % do dia)') + '</p></div><div class="acao sem-foto"><button class="btn" id="expTab">' + ICO.down + 'Exportar</button></div></div><div class="tb-wrap"><table><thead><tr>';
+  h += '<div class="card" style="margin-bottom:14px"><div class="card-h"><div class="ico cor">' + ART.pessoas + '</div><div><h3>Desempenho por colaborador</h3><p>' + (est.dia ? 'Dia ' + ddmm(est.dia) : 'Semana') + ' · aproveitamento = 100% − % idle · clique no cabeçalho para ordenar' + (est.dia ? '' : ' · dias: minutos em idle (cor = % do dia)') + '</p></div><div class="acao sem-foto"><button class="btn" id="expTab">' + ICO.down + 'Exportar</button></div></div><div class="tb-wrap"><table><thead><tr>';
   cols.forEach(function (c) { h += '<th class="' + (c.n ? 'n' : c.c ? 'c' : '') + '" data-ord="' + c.k + '">' + c.t + (est.ord === c.k ? '<span class="seta">' + (est.dir < 0 ? '↓' : '↑') + '</span>' : '') + '</th>'; });
   if (!est.dia) S.dias.forEach(function (d, i) { h += '<th class="dia">' + DS[i] + '<small>' + ddmm(d) + '</small></th>'; });
   h += '</tr></thead><tbody>';
@@ -455,12 +536,18 @@ function desenhar() {
 
   /* --- eventos (não vai na imagem) --- */
   var evO = evs.slice().sort(function (a, b) { return b.min - a.min; });
-  h += '<div class="card sem-foto"><div class="card-h"><div class="ico">' + ICO.lista + '</div><div><h3>Eventos de idle</h3><p>' + evO.length + ' eventos · do maior para o menor · evidência para cobrança</p></div><div class="acao"><button class="btn" id="csv">' + ICO.down + 'Baixar CSV</button></div></div><div class="tb-wrap" style="max-height:440px"><table><thead><tr><th>Dia</th><th>Colaborador</th><th class="c">Turno</th><th class="c">Início</th><th class="c">Fim</th><th class="c">Duração</th><th>Caiu vindo de</th><th>Voltou para</th></tr></thead><tbody>';
+  h += '<div class="card sem-foto"><div class="card-h"><div class="ico cor">' + ART.lista + '</div><div><h3>Eventos de idle</h3><p>' + evO.length + ' eventos · do maior para o menor · evidência para cobrança</p></div><div class="acao"><button class="btn" id="csv">' + ICO.down + 'Baixar CSV</button></div></div><div class="tb-wrap" style="max-height:440px"><table><thead><tr><th>Dia</th><th>Colaborador</th><th class="c">Turno</th><th class="c">Início</th><th class="c">Fim</th><th class="c">Duração</th><th>Caiu vindo de</th><th>Voltou para</th></tr></thead><tbody>';
   evO.slice(0, 400).forEach(function (e) { h += '<tr class="s-' + (e.longo ? 'cr' : 'ok') + '"><td class="num">' + DS[dt(e.d).getDay()] + ' ' + ddmm(e.d) + '</td><td class="pes">' + esc(e.pes) + '</td><td class="c">' + esc(e.turno) + '</td><td class="c num">' + esc(e.ini) + '</td><td class="c num">' + esc(e.fim) + '</td><td class="c"><span class="chip ' + (e.longo ? 'cr' : 'ok') + '">' + hm(e.min) + '</span></td><td>' + esc(e.ant) + '</td><td>' + esc(e.dep) + '</td></tr>'; });
   if (!evO.length) h += '<tr><td colspan="8" class="vazio">Sem eventos de idle no filtro.</td></tr>';
   h += '</tbody></table></div></div>';
   h += '<div class="rodape">Dados do WMS (Activity Summary + Staff Tracking History) enviados pelo painel Qualidade Sup · ' + (R ? 'Returns = só tempo em atividades RI e só idle vindo de RI · ' : '') + 'carregado em ' + new Date(D.em).toLocaleString('pt-BR').slice(0, 17) + '</div>';
   $('app').innerHTML = h;
+  if (!desenhar.ja) { $('app').classList.add('anim'); desenhar.ja = true; setTimeout(function () { $('app').classList.remove('anim'); }, 1200); }
+  [].forEach.call(document.querySelectorAll('[data-cnt]'), function (el) {
+    var alvo = parseFloat(el.getAttribute('data-cnt')); if (isNaN(alvo) || document.body.classList.contains('foto')) return;
+    var t0 = performance.now(), de = Math.max(0, alvo - 0.12), dur = 900;
+    (function passo(t) { var k = Math.min(1, Math.max(0, (t - t0) / dur)), e = 1 - Math.pow(1 - k, 3); el.textContent = pc(de + (alvo - de) * e); if (k < 1) requestAnimationFrame(passo); })(t0);
+  });
 
   /* --- eventos de interface --- */
   $('navG').className = 'nav' + (R ? '' : ' on'); $('navR').className = 'nav' + (R ? ' on' : '');
@@ -468,6 +555,7 @@ function desenhar() {
   $('fTurno').onchange = function () { est.turno = this.value; desenhar(); };
   $('fPes').onchange = function () { est.pessoa = this.value; desenhar(); };
   $('sG').onclick = function () { trocar('G'); }; $('sR').onclick = function () { trocar('R'); };
+  if ($('hmTog')) $('hmTog').onclick = function () { est.hmDias = !est.hmDias; desenhar(); };
   if ($('limpar')) $('limpar').onclick = function () { est.dia = ''; est.turno = ''; est.pessoa = ''; desenhar(); };
   [].forEach.call(document.querySelectorAll('[data-dia]'), function (b) { b.onclick = function () { var d = b.getAttribute('data-dia'); if (!d) { est.dia = ''; } else est.dia = est.dia === d ? '' : d; desenhar(); }; });
   [].forEach.call(document.querySelectorAll('[data-pes]'), function (b) { b.onclick = function () { var p = b.getAttribute('data-pes'); est.pessoa = est.pessoa === p ? '' : p; desenhar(); }; });
