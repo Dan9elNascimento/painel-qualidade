@@ -78,7 +78,7 @@
   .modal img { max-width:100%; display:block; box-shadow:0 2px 10px rgba(0,0,0,.15); }
   body.foto .rolar { max-height:none !important; overflow:visible !important; }
   body.foto th { position:static; }
-  body.foto .ev-extra { display:none; }
+  body.foto .ev-extra, body.foto .sem-foto { display:none !important; }
   .so-foto { display:none; } body.foto .so-foto { display:block; }
   .sobe { color:var(--verde); } .desce { color:var(--verm); }
 </style>
@@ -262,7 +262,7 @@ function desenhar() {
 
   // eventos
   var evO = evs.slice().sort(function (a, b) { return b.min - a.min; });
-  h += '<div class="card"><h3>🧾 Eventos de idle <small>' + evO.length + ' eventos · maior primeiro · evidência para cobrar</small><button class="btn" id="csv" style="margin-left:auto" data-html2canvas-ignore="true">⬇️ Baixar CSV</button></h3><div class="rolar"><table><thead><tr><th>DIA</th><th>PESSOA</th><th class="n">TURNO</th><th class="n">INÍCIO</th><th class="n">FIM</th><th class="n">DURAÇÃO</th><th>CAIU VINDO DE</th><th>VOLTOU PARA</th></tr></thead><tbody>';
+  h += '<div class="card sem-foto"><h3>🧾 Eventos de idle <small>' + evO.length + ' eventos · maior primeiro · evidência para cobrar</small><button class="btn" id="csv" style="margin-left:auto" data-html2canvas-ignore="true">⬇️ Baixar CSV</button></h3><div class="rolar"><table><thead><tr><th>DIA</th><th>PESSOA</th><th class="n">TURNO</th><th class="n">INÍCIO</th><th class="n">FIM</th><th class="n">DURAÇÃO</th><th>CAIU VINDO DE</th><th>VOLTOU PARA</th></tr></thead><tbody>';
   evO.slice(0, 400).forEach(function (e, i) { h += '<tr' + (i >= 15 ? ' class="ev-extra"' : '') + '><td class="mono">' + DS[dt(e.d).getDay()] + ' ' + ddmm(e.d) + '</td><td>' + esc(e.pes) + '</td><td class="n">' + esc(e.turno) + '</td><td class="n">' + esc(e.ini) + '</td><td class="n">' + esc(e.fim) + '</td><td class="n"><span class="chip ' + (e.longo ? 'mal' : 'ok') + '">' + hm(e.min) + '</span></td><td>' + esc(e.ant) + '</td><td>' + esc(e.dep) + '</td></tr>'; });
   if (!evO.length) h += '<tr><td colspan="8" class="vazio">Sem eventos de idle nesse filtro.</td></tr>';
   h += '</tbody></table></div>' + (evO.length > 15 ? '<div class="so-foto" style="color:var(--suave);font-size:12px;margin-top:8px">Mostrando os 15 maiores de ' + evO.length + ' eventos · a lista completa está no dashboard (Baixar CSV).</div>' : '') + '</div>';
