@@ -764,6 +764,7 @@
     '.ca-lista td{font-size:12.5px;vertical-align:top}' +
     '.ca-lista td.h{color:var(--suave);font-variant-numeric:tabular-nums}' +
     '.ca-lista td.a{font-weight:600;color:#344054}' +
+    '.sb-top{padding:14px 14px 18px!important}.sb-logo{width:50px!important}.sb-nome{font-size:14px}.sec{padding:10px 10px 4px}.mi{padding:7px 10px}.rod{padding:8px 14px 10px}.rod-v{margin-bottom:6px;padding:6px}.voltar,.trancar{padding:8px!important}' +
     '.app{background:radial-gradient(520px 260px at 96% -4%,rgba(238,77,45,.16),transparent 70%),radial-gradient(380px 220px at 72% 0%,rgba(255,106,61,.10),transparent 70%),var(--fundo)}' +
     'aside::after{content:"";position:absolute;left:-70px;bottom:-90px;width:260px;height:200px;border-radius:50%;background:radial-gradient(circle at 60% 40%,#FF6A3D,#EE4D2D);opacity:.9;pointer-events:none;z-index:0}' +
     'aside::before{content:"";position:absolute;left:-40px;bottom:-40px;width:150px;height:110px;border-radius:50%;background:rgba(255,255,255,.08);pointer-events:none;z-index:1}' +
