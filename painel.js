@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '1.36.0';
+  var VERSAO = '1.37.0';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   // Dois modos no mesmo código: operação (extensão "Painel Qualidade") e gestão (extensão "Qualidade Sup", carrega com ?modo=sup)
   var SCR = document.currentScript, SUP = /[?&]modo=sup\b/.test((SCR && SCR.src) || '') || window.__painelForcarSup === true;
@@ -2924,7 +2924,7 @@
     var R = isResumir(S, S.dias), A = S.ant ? isResumir(S, S.ant.dias) : null, sem = S.sem, META = 0.08;
     var pres = Object.keys(R.P).map(function (k) { return R.P[k]; }).filter(function (x) { return x.dias; }).sort(function (a, b) { return b.idle - a.idle; });
     var hoje = isoDia(new Date()), fechada = sem.fim < hoje, ateTxt = fechada ? isDdmm(sem.fim) : isDdmm(hoje) + ' ' + hhmm(Math.floor(Date.now() / 1000));
-    var W = 1600, PAD = 24, LH = 38, n = pres.length, H = 64 + 124 + 316 + 16 + 170 + 16 + 74 + Math.max(1, n) * LH + 60;
+    var W = 1600, PAD = 24, LH = 38, n = pres.length, H = 64 + 124 + 316 + 16 + 170 + 16 + 74 + Math.max(1, n) * LH + 84;
     var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     var c = cv.getContext('2d'), F = 'Inter, "Segoe UI", Roboto, Arial, sans-serif', M = '"JetBrains Mono", Consolas, "Courier New", monospace';
     var LAR = '#EE4D2D', VERM = '#DC2626', VERDE = '#067647', AMB = '#B45309', TXT = '#111827', SUAVE = '#6B7280', BORDA = '#E5E7EB';
@@ -2948,30 +2948,36 @@
     var gy = 76, gr = c.createLinearGradient(PAD, 0, W - PAD, 0); gr.addColorStop(0, '#E8402A'); gr.addColorStop(1, '#F7754A');
     rr(PAD, gy, W - 2 * PAD, 104, 14, null); c.fillStyle = gr; c.fill();
     tx('Semana ' + sem.rot + ' · ' + isDdmm(sem.ini) + ' a ' + isDdmm(sem.fim) + (fechada ? '' : ' (até ' + ateTxt + ')'), PAD + 22, gy + 40, 'bold 24px ' + F, '#fff');
-    var acima = pres.filter(function (x) { return x.p > META; }).length, dPP = A ? (R.T.p - A.T.p) * 100 : null;
-    var itens = [['Idle do time', pc1(R.T.p), R.T.p > META], ['vs ' + (S.ant ? S.ant.sem.rot : 'sem. anterior'), dPP == null || !A.T.tot ? '—' : (dPP > 0 ? '+' : '') + dPP.toFixed(1).replace('.', ',') + ' pp', dPP > 0], ['Acima de 8%', acima + ' de ' + pres.length, acima > 0], ['Eventos > ' + R.tol + ' min', String(R.T.ev3), R.T.ev3 > 0]], lx = PAD + 22;
+    // aproveitamento da semana = 100% − média do % de idle do pessoal (cada pessoa pesa igual)
+    function mediaIdle(RR) { var ls = Object.keys(RR.P).map(function (k) { return RR.P[k]; }).filter(function (x) { return x.dias; }); return ls.length ? ls.reduce(function (s2, x) { return s2 + x.p; }, 0) / ls.length : null; }
+    var mIdle = mediaIdle(R) || 0, aprov = 1 - mIdle, mAnt = A ? mediaIdle(A) : null, dAprov = mAnt == null ? null : ((1 - mIdle) - (1 - mAnt)) * 100;
+    var acima = pres.filter(function (x) { return x.p > META; }).length, dPP = dAprov;
+    var itens = [['Média de idle do pessoal', pc1(mIdle), mIdle > META], ['vs ' + (S.ant ? S.ant.sem.rot : 'sem. anterior'), dAprov == null ? '—' : (dAprov > 0 ? '+' : '') + dAprov.toFixed(1).replace('.', ',') + ' pp', dAprov != null && dAprov < 0], ['Acima de 8%', acima + ' de ' + pres.length, acima > 0], ['Eventos > ' + R.tol + ' min', String(R.T.ev3), R.T.ev3 > 0], ['Em idle', hm(R.T.idle), false]], lx = PAD + 22;
     itens.forEach(function (it) {
       tx(it[0], lx, gy + 78, '15px ' + F, 'rgba(255,255,255,.95)'); c.font = '15px ' + F; lx += c.measureText(it[0]).width + 8;
       c.font = 'bold 14px ' + M; var w = c.measureText(it[1]).width + 16; rr(lx, gy + 61, w, 24, 12, it[2] ? '#9F1239' : '#166534'); tx(it[1], lx + w / 2, gy + 78, 'bold 14px ' + M, '#fff', 'center'); lx += w + 18;
     });
-    tx(hm(R.T.idle), W - PAD - 22, gy + 60, 'bold 46px ' + M, '#fff', 'right');
-    tx('em idle na semana · ' + pres.length + ' pessoas com scan in', W - PAD - 22, gy + 86, '13px ' + F, 'rgba(255,255,255,.95)', 'right');
+    var bate = aprov >= 0.92;
+    tx((bate ? '✅ ' : '❌ ') + pc1(aprov), W - PAD - 22, gy + 60, 'bold 46px ' + M, '#fff', 'right');
+    tx('aproveitamento da semana (meta ≥ 92%) · 100% − ' + pc1(mIdle) + ' de idle, média do pessoal', W - PAD - 22, gy + 86, '13px ' + F, 'rgba(255,255,255,.95)', 'right');
     // linha 1: idle por dia | de onde caíram | quem mais ficou
     var cy = gy + 104 + 16, ch = 316, w1 = 560, w2 = 480, w3 = W - 2 * PAD - w1 - w2 - 32, x2 = PAD + w1 + 16, x3 = x2 + w2 + 16;
-    [[PAD, w1, '📅  Idle por dia', 'meta ≤ 8%'], [x2, w2, '🔎  De onde caíram em idle', 'atividade logo antes do IDLE'], [x3, w3, '🏷️  Quem mais ficou em idle', 'tempo total na semana']].forEach(function (k) {
+    [[PAD, w1, '📅  Aproveitamento por dia', 'meta ≥ 92% · média do pessoal'], [x2, w2, '🔎  De onde caíram em idle', 'atividade logo antes do IDLE'], [x3, w3, '🏷️  Quem mais ficou em idle', 'tempo total na semana']].forEach(function (k) {
       rr(k[0], cy, k[1], ch, 12, '#fff', BORDA); tx(k[2], k[0] + 18, cy + 32, 'bold 17px ' + F, TXT); c.font = 'bold 17px ' + F; tx(k[3], k[0] + 26 + c.measureText(k[2]).width, cy + 32, '12px ' + F, SUAVE);
     });
-    // barras por dia (% idle)
-    var gx = PAD + 56, gw = w1 - 80, gyb = cy + 270, gh = 190, mx = Math.max(0.12, Math.max.apply(null, sem.dias.map(function (d) { var x = R.T.dia[d]; return x && x.tot - x.brk > 0 ? x.idle / (x.tot - x.brk) : 0; })) * 1.15);
-    for (var v = 0; v <= mx + 1e-9; v += mx <= 0.2 ? 0.04 : 0.1) { var yy = gyb - gh * v / mx; c.strokeStyle = '#EEF0F3'; c.beginPath(); c.moveTo(gx, yy); c.lineTo(gx + gw, yy); c.stroke(); tx(Math.round(v * 100) + '%', gx - 8, yy + 4, '11px ' + M, SUAVE, 'right'); }
+    // barras por dia: aproveitamento do dia = 100% − média do % de idle de quem trabalhou no dia
+    function aprovDia(d) { var ls = pres.filter(function (x) { return x.porDia[d] && x.porDia[d].tot - x.porDia[d].brk > 0; }); if (!ls.length) return null; return 1 - ls.reduce(function (s2, x) { var o = x.porDia[d]; return s2 + o.idle / (o.tot - o.brk); }, 0) / ls.length; }
+    var gx = PAD + 56, gw = w1 - 80, gyb = cy + 270, gh = 190, vals = sem.dias.map(aprovDia), mn = Math.min.apply(null, vals.filter(function (v) { return v != null; }).concat([0.92]));
+    var base = Math.max(0, Math.floor((mn - 0.04) * 50) / 50), topo = 1;
+    for (var v = base; v <= topo + 1e-9; v += (topo - base) <= 0.2 ? 0.04 : 0.1) { var yy = gyb - gh * (v - base) / (topo - base); c.strokeStyle = '#EEF0F3'; c.beginPath(); c.moveTo(gx, yy); c.lineTo(gx + gw, yy); c.stroke(); tx(Math.round(v * 100) + '%', gx - 8, yy + 4, '11px ' + M, SUAVE, 'right'); }
     var bw = gw / 7;
     sem.dias.forEach(function (d, i) {
-      var x = R.T.dia[d], p = x && x.tot - x.brk > 0 ? x.idle / (x.tot - x.brk) : null, bx = gx + i * bw + bw * 0.2, bh = p == null ? 0 : gh * p / mx;
-      if (p != null) { rr(bx, gyb - bh, bw * 0.6, Math.max(bh, 2), 4, p > META ? VERM : '#22A06B'); tx(pc1(p), bx + bw * 0.3, gyb - bh - 6, 'bold 12px ' + M, p > META ? VERM : VERDE, 'center'); }
+      var p = vals[i], bx = gx + i * bw + bw * 0.2, bh = p == null ? 0 : gh * (p - base) / (topo - base);
+      if (p != null) { rr(bx, gyb - bh, bw * 0.6, Math.max(bh, 2), 4, p < 0.92 ? VERM : '#22A06B'); tx(pc1(p), bx + bw * 0.3, gyb - bh - 6, 'bold 12px ' + M, p < 0.92 ? VERM : VERDE, 'center'); }
       else tx('—', bx + bw * 0.3, gyb - 6, '12px ' + M, SUAVE, 'center');
       tx(IS_DIAS[i], gx + i * bw + bw / 2, gyb + 18, 'bold 12px ' + F, TXT, 'center'); tx(isDdmm(d), gx + i * bw + bw / 2, gyb + 33, '11px ' + M, SUAVE, 'center');
     });
-    var ym = gyb - gh * META / mx; c.setLineDash([6, 5]); c.strokeStyle = '#111827'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(gx, ym); c.lineTo(gx + gw, ym); c.stroke(); c.setLineDash([]); c.lineWidth = 1; tx('meta 8%', gx + gw, ym - 5, 'bold 11px ' + M, TXT, 'right');
+    var ym = gyb - gh * (0.92 - base) / (topo - base); c.setLineDash([6, 5]); c.strokeStyle = '#111827'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(gx, ym); c.lineTo(gx + gw, ym); c.stroke(); c.setLineDash([]); c.lineWidth = 1; tx('meta 92%', gx + gw, ym - 5, 'bold 11px ' + M, TXT, 'right');
     // de onde caíram
     var ants = Object.keys(R.T.ant).sort(function (a, b) { return R.T.ant[b] - R.T.ant[a]; }), totAnt = ants.reduce(function (s, k) { return s + R.T.ant[k]; }, 0);
     if (!ants.length) tx('Sem eventos de idle no histórico.', x2 + 18, cy + 80, '14px ' + F, SUAVE);
@@ -3001,9 +3007,9 @@
     });
     if (R.T.hora[pico] > 0) tx('pico: ' + String(pico).padStart(2, '0') + 'h–' + String((pico + 1) % 24).padStart(2, '0') + 'h (' + dur(R.T.hora[pico]) + ')', W - PAD - 18, hy0 + 32, 'bold 13px ' + M, VERM, 'right');
     // tabela por pessoa
-    var ty = hy0 + hh + 16; rr(PAD, ty, W - 2 * PAD, H - ty - 40, 12, '#fff', BORDA);
-    tx('👥  Por pessoa', PAD + 18, ty + 32, 'bold 17px ' + F, TXT); tx('ordenado por tempo em idle · dias: minutos em idle (cor = % do dia: verde ≤ 8% · amarelo até 12% · vermelho > 12%)', PAD + 150, ty + 32, '12px ' + F, SUAVE);
-    var cols = [['PESSOA', 200, 'l'], ['TURNO', 56], ['DIAS', 50], ['IDLE', 80], ['% IDLE', 86], ['VS SEM. ANT.', 100], ['EV.>' + R.tol + 'M', 70], ['MAIOR IDLE', 140], ['MAIS CAIU VINDO DE', 190, 'l']];
+    var ty = hy0 + hh + 16; rr(PAD, ty, W - 2 * PAD, H - ty - 64, 12, '#fff', BORDA);
+    tx('👥  Por pessoa', PAD + 18, ty + 32, 'bold 17px ' + F, TXT); tx('ordenado por tempo em idle · aproveitamento = 100% − % idle · dias: minutos em idle (cor = % do dia: verde ≤ 8% · amarelo até 12% · vermelho > 12%)', PAD + 150, ty + 32, '12px ' + F, SUAVE);
+    var cols = [['PESSOA', 200, 'l'], ['TURNO', 56], ['DIAS', 50], ['IDLE', 80], ['% IDLE', 80], ['APROVEIT.', 86], ['VS SEM. ANT.', 96], ['EV.>' + R.tol + 'M', 70], ['MAIOR IDLE', 136], ['MAIS CAIU VINDO DE', 170, 'l']];
     var x0 = PAD + 14, hy = ty + 64, xs = [], xa = x0; cols.forEach(function (k) { xs.push(xa); xa += k[1]; });
     var dw = (W - PAD - 14 - xa) / 7;
     c.fillStyle = '#F9FAFB'; c.fillRect(PAD + 1, hy - 19, W - 2 * PAD - 2, 30);
@@ -3018,12 +3024,13 @@
       tx(x.dias, xs[2] + cols[2][1] / 2, mid, '13px ' + M, TXT, 'center');
       tx(dur(x.idle), xs[3] + cols[3][1] / 2, mid, 'bold 13px ' + M, x.p > META ? VERM : TXT, 'center');
       rr(xs[4] + 8, y + 8, cols[4][1] - 16, LH - 16, 6, fundoP(x.p)); tx(pc1(x.p), xs[4] + cols[4][1] / 2, mid, 'bold 13px ' + M, corP(x.p), 'center');
-      if (a) { var dd = (x.p - a.p) * 100; tx((dd > 0 ? '▲ +' : dd < 0 ? '▼ ' : '= ') + dd.toFixed(1).replace('.', ',') + ' pp', xs[5] + cols[5][1] / 2, mid, 'bold 12px ' + M, dd > 0.05 ? VERM : dd < -0.05 ? VERDE : SUAVE, 'center'); }
-      else tx('—', xs[5] + cols[5][1] / 2, mid, '13px ' + M, SUAVE, 'center');
-      tx(x.ev3 || '—', xs[6] + cols[6][1] / 2, mid, (x.ev3 ? 'bold ' : '') + '13px ' + M, x.ev3 ? VERM : SUAVE, 'center');
-      tx(x.maior ? dur(x.maior.du) + ' · ' + IS_DIAS[sem.dias.indexOf(x.maior.dia)] + ' ' + hhmm(x.maior.ini) : '—', xs[7] + cols[7][1] / 2, mid, '12px ' + M, TXT, 'center');
+      tx(pc1(1 - x.p), xs[5] + cols[5][1] / 2, mid, 'bold 13px ' + M, x.p > META ? VERM : VERDE, 'center');
+      if (a) { var dd = ((1 - x.p) - (1 - a.p)) * 100; tx((dd > 0 ? '▲ +' : dd < 0 ? '▼ ' : '= ') + dd.toFixed(1).replace('.', ',') + ' pp', xs[6] + cols[6][1] / 2, mid, 'bold 12px ' + M, dd < -0.05 ? VERM : dd > 0.05 ? VERDE : SUAVE, 'center'); }
+      else tx('—', xs[6] + cols[6][1] / 2, mid, '13px ' + M, SUAVE, 'center');
+      tx(x.ev3 || '—', xs[7] + cols[7][1] / 2, mid, (x.ev3 ? 'bold ' : '') + '13px ' + M, x.ev3 ? VERM : SUAVE, 'center');
+      tx(x.maior ? dur(x.maior.du) + ' · ' + IS_DIAS[sem.dias.indexOf(x.maior.dia)] + ' ' + hhmm(x.maior.ini) : '—', xs[8] + cols[8][1] / 2, mid, '12px ' + M, TXT, 'center');
       var ka = Object.keys(x.ant).sort(function (p, q) { return x.ant[q] - x.ant[p]; })[0];
-      tx(ka ? corta(ka + ' (' + dur(x.ant[ka]) + ')', cols[8][1] - 8, '12px ' + M) : '—', xs[8] + 4, mid, '12px ' + M, TXT);
+      tx(ka ? corta(ka + ' (' + dur(x.ant[ka]) + ')', cols[9][1] - 8, '12px ' + M) : '—', xs[9] + 4, mid, '12px ' + M, TXT);
       sem.dias.forEach(function (d, i) {
         var o = x.porDia[d], cx = xa + i * dw + 2;
         if (!o) { tx('·', cx + (dw - 4) / 2, mid, '13px ' + M, '#D1D5DB', 'center'); return; }
@@ -3033,16 +3040,16 @@
     });
     if (!pres.length) tx('Ninguém da lista teve scan in nessa semana.', x0 + 4, hy + 36, '14px ' + F, SUAVE);
     tx('Gerado pelo Qualidade Sup em ' + new Date().toLocaleString('pt-BR').slice(0, 17) + ' · tempo em idle = Activity Summary do WMS · eventos e "caiu vindo de" = Staff Tracking History · % idle = idle ÷ (tempo no CD − break)', PAD, H - 14, '12px ' + F, SUAVE);
-    if (R.T.incons) tx('⚠️ ' + R.T.incons + ' dia(s)-pessoa com histórico incompleto no WMS: eventos desses dias ficaram de fora (o tempo total em idle continua certo)', W - PAD, H - 14, 'bold 12px ' + F, AMB, 'right');
+    if (R.T.incons) tx('⚠️ ' + R.T.incons + ' dia(s)-pessoa com histórico incompleto no WMS: os eventos desses dias ficaram de fora (o tempo total em idle e o aproveitamento continuam certos)', PAD, H - 36, 'bold 12px ' + F, AMB);
     var top = pres[0];
-    return { canvas: cv, R: R, A: A, pres: pres, resumo: { sem: sem, fechada: fechada, ateTxt: ateTxt, p: R.T.p, idle: R.T.idle, ev3: R.T.ev3, acima: acima, n: pres.length, top: top ? { nome: top.nome, idle: top.idle, p: top.p } : null, dPP: dPP } };
+    return { canvas: cv, R: R, A: A, pres: pres, resumo: { sem: sem, fechada: fechada, ateTxt: ateTxt, p: mIdle, aprov: aprov, idle: R.T.idle, ev3: R.T.ev3, acima: acima, n: pres.length, top: top ? { nome: top.nome, idle: top.idle, p: top.p } : null, dPP: dPP } };
   }
   async function isGerar(sem, aviso) { var S = await isColetar(sem, aviso, true); aviso('Desenhando a imagem…', 96); var R = isDesenhar(S); R.png = await irPng(R.canvas); R.S = S; return R; }
   async function isMandar(R) {
     var falta = qiPronto(); if (falta) throw new Error(falta);
     var s = R.resumo, h = function (sg) { sg = Math.round(sg); return sg < 3600 ? Math.round(sg / 60) + ' min' : Math.floor(sg / 3600) + 'h' + String(Math.floor(sg % 3600 / 60)).padStart(2, '0'); };
-    var texto = '🗓️ Idle da semana ' + s.sem.rot + ' (' + isDdmm(s.sem.ini) + ' a ' + isDdmm(s.sem.fim) + (s.fechada ? '' : ', parcial até ' + s.ateTxt) + ') · idle do time ' + (s.p * 100).toFixed(1).replace('.', ',') + '%' +
-      (s.dPP != null ? ' (' + (s.dPP > 0 ? '+' : '') + s.dPP.toFixed(1).replace('.', ',') + ' pp vs semana anterior)' : '') + ' · ' + s.acima + ' de ' + s.n + ' acima de 8% · ' + s.ev3 + ' eventos longos' + (s.top ? ' · mais idle: ' + s.top.nome + ' ' + h(s.top.idle) : '');
+    var texto = '🗓️ Idle da semana ' + s.sem.rot + ' (' + isDdmm(s.sem.ini) + ' a ' + isDdmm(s.sem.fim) + (s.fechada ? '' : ', parcial até ' + s.ateTxt) + ') · aproveitamento da semana ' + (s.aprov * 100).toFixed(1).replace('.', ',') + '% (meta ≥ 92% ' + (s.aprov >= 0.92 ? '✅' : '❌') + ' · 100% − ' + (s.p * 100).toFixed(1).replace('.', ',') + '% de idle, média do pessoal)' +
+      (s.dPP != null ? ' · ' + (s.dPP > 0 ? '+' : '') + s.dPP.toFixed(1).replace('.', ',') + ' pp vs semana anterior' : '') + ' · ' + s.acima + ' de ' + s.n + ' acima de 8% · ' + s.ev3 + ' eventos longos' + (s.top ? ' · mais idle: ' + s.top.nome + ' ' + h(s.top.idle) : '');
     var url = String(cfg.qiUrl).replace(/\/idle\/?$/, '') + '/relatorio';
     var r = await ponte('qualito', { url: url, token: cfg.qiTok, corpo: JSON.stringify({ tipo: 'relatorio_qualidade', whs: 'BRFPE1', dia: s.sem.fim, chave: 'idle-semana|' + s.sem.chave + '|' + (s.fechada ? 'fechada' : s.ateTxt), texto: texto, imagem_png_base64: R.png.b64 }) }), j = null;
     try { j = JSON.parse(r.texto); } catch (e) {}
@@ -3065,11 +3072,11 @@
       });
     });
     linhas.sort(function (a, b) { return b[6] - a[6]; });
-    var pes = R.pres.map(function (x) { var ka = Object.keys(x.ant).sort(function (p, q) { return x.ant[q] - x.ant[p]; })[0]; return [x.nome, x.turno || '', x.dias, Math.round(x.idle / 6) / 10, (x.p).toFixed(4), x.ev3, x.maior ? Math.round(x.maior.du / 6) / 10 : '', ka || '']; });
+    var pes = R.pres.map(function (x) { var ka = Object.keys(x.ant).sort(function (p, q) { return x.ant[q] - x.ant[p]; })[0]; return [x.nome, x.turno || '', x.dias, Math.round(x.idle / 6) / 10, (x.p).toFixed(4), (1 - x.p).toFixed(4), x.ev3, x.maior ? Math.round(x.maior.du / 6) / 10 : '', ka || '']; });
     var ant = Object.keys(R.R.T.ant).sort(function (a, b) { return R.R.T.ant[b] - R.R.T.ant[a]; }).map(function (k) { return [k, Math.round(R.R.T.ant[k] / 6) / 10]; });
     var blob = await gerarXLSX([
       { nome: 'Eventos de idle', cab: ['Dia', 'Semana', 'Pessoa', 'Turno', 'Início', 'Fim', 'Duração (min)', 'Acima de ' + R.R.tol + ' min', 'Caiu vindo de', 'Voltou para'], linhas: linhas },
-      { nome: 'Por pessoa', cab: ['Pessoa', 'Turno', 'Dias', 'Idle (min)', '% Idle', 'Eventos longos', 'Maior idle (min)', 'Mais caiu vindo de'], linhas: pes, op: { estiloCel: function (i, j) { return j === 4 ? 13 : 0; } } },
+      { nome: 'Por pessoa', cab: ['Pessoa', 'Turno', 'Dias', 'Idle (min)', '% Idle', 'Aproveitamento', 'Eventos longos', 'Maior idle (min)', 'Mais caiu vindo de'], linhas: pes.concat(pes.length ? [['MÉDIA DO PESSOAL', '', '', '', (pes.reduce(function (s2, r) { return s2 + Number(r[4]); }, 0) / pes.length).toFixed(4), (1 - pes.reduce(function (s2, r) { return s2 + Number(r[4]); }, 0) / pes.length).toFixed(4), '', '', '']] : []), op: { estiloCel: function (i, j) { return j === 4 || j === 5 ? 13 : 0; } } },
       { nome: 'De onde caiu', cab: ['Atividade antes do IDLE', 'Minutos em idle'], linhas: ant }
     ]);
     baixarBlob(blob, 'Idle semanal ' + S.sem.rot + ' ' + isDdmm(S.sem.ini).replace('/', '-') + ' a ' + isDdmm(S.sem.fim).replace('/', '-') + '.xlsx');
@@ -3080,7 +3087,7 @@
   var isUlt = null;
   $('isVer').onclick = async function () {
     var b = this; b.disabled = true;
-    try { var R = await isGerar(isSemSel(), isAviso); isUlt = R; baixarBlob(R.png.blob, 'Idle semanal ' + R.resumo.sem.rot + '.png'); $('isXls').style.display = ''; isAviso('✅ Imagem baixada · ' + R.resumo.sem.rot + ' · idle do time ' + (R.resumo.p * 100).toFixed(1).replace('.', ',') + '%.', 100); }
+    try { var R = await isGerar(isSemSel(), isAviso); isUlt = R; baixarBlob(R.png.blob, 'Idle semanal ' + R.resumo.sem.rot + '.png'); $('isXls').style.display = ''; isAviso('✅ Imagem baixada · ' + R.resumo.sem.rot + ' · aproveitamento ' + (R.resumo.aprov * 100).toFixed(1).replace('.', ',') + '% (100% − ' + (R.resumo.p * 100).toFixed(1).replace('.', ',') + '% de idle).', 100); }
     catch (e) { isAviso('❌ ' + e.message, 0); }
     b.disabled = false;
   };
