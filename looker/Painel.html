@@ -68,6 +68,16 @@
   .rodape { color:var(--suave); font-size:12px; margin-top:16px; }
   .btn { border:1px solid var(--borda); background:#fff; border-radius:8px; padding:7px 12px; cursor:pointer; font-size:13px; }
   .carregando { padding:80px; text-align:center; color:var(--suave); font-size:16px; }
+  .btnimg { border:0; background:var(--lar); color:#fff; font-weight:700; border-radius:8px; padding:8px 14px; cursor:pointer; font-size:13px; }
+  .btnimg:disabled { opacity:.6; cursor:wait; }
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:50; display:flex; align-items:center; justify-content:center; padding:24px; }
+  .modal .cx { background:#fff; border-radius:14px; max-width:94vw; max-height:92vh; display:flex; flex-direction:column; overflow:hidden; }
+  .modal .bar { display:flex; gap:8px; align-items:center; padding:12px 16px; border-bottom:1px solid var(--borda); flex-wrap:wrap; }
+  .modal .bar b { margin-right:auto; }
+  .modal .img { overflow:auto; padding:12px; background:#F4F5F7; }
+  .modal img { max-width:100%; display:block; box-shadow:0 2px 10px rgba(0,0,0,.15); }
+  body.foto .rolar { max-height:none !important; overflow:visible !important; }
+  body.foto th { position:static; }
   .sobe { color:var(--verde); } .desce { color:var(--verm); }
 </style>
 </head>
@@ -141,6 +151,36 @@ function porPessoa(rows) {
 }
 function aproveitamento(ps) { if (!ps.length) return null; return 1 - ps.reduce(function (a, p) { return a + p.p; }, 0) / ps.length; }
 
+function carregarH2C() {
+  return new Promise(function (ok, erro) {
+    if (window.html2canvas) return ok();
+    var sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
+    sc.onload = function () { ok(); }; sc.onerror = function () { erro(new Error('não consegui carregar o gerador de imagem')); }; document.head.appendChild(sc);
+  });
+}
+function gerarImagem(btn, nomeEsc, S) {
+  btn.disabled = true; btn.textContent = '⏳ Gerando…';
+  var nome = 'Idle ' + nomeEsc + ' ' + S.k + (est.dia ? ' ' + est.dia : '') + (est.turno ? ' ' + est.turno : '') + '.png';
+  carregarH2C().then(function () {
+    document.body.classList.add('foto'); window.scrollTo(0, 0);
+    return html2canvas(document.body, { scale: 2, backgroundColor: '#F4F5F7', useCORS: true, windowWidth: Math.max(1400, document.documentElement.clientWidth), scrollY: 0 });
+  }).then(function (cv) {
+    document.body.classList.remove('foto');
+    var url = cv.toDataURL('image/png'), m = document.createElement('div'); m.className = 'modal';
+    m.innerHTML = '<div class="cx"><div class="bar"><b>🖼️ ' + esc(nome) + '</b><a class="btnimg" id="mBaixar" download="' + esc(nome) + '" href="' + url + '" style="text-decoration:none">⬇️ Baixar</a><button class="btn" id="mCopiar">📋 Copiar</button><button class="btn" id="mFechar">Fechar</button></div><div class="img"><img src="' + url + '"></div><div style="padding:6px 16px;color:var(--suave);font-size:12px">Se o Baixar não funcionar: clique com o botão direito na imagem e "Salvar imagem como" ou "Copiar imagem".</div></div>';
+    document.body.appendChild(m);
+    m.onclick = function (e) { if (e.target === m) m.remove(); };
+    m.querySelector('#mFechar').onclick = function () { m.remove(); };
+    m.querySelector('#mCopiar').onclick = function () {
+      var b = this; cv.toBlob(function (bl) {
+        try { navigator.clipboard.write([new ClipboardItem({ 'image/png': bl })]).then(function () { b.textContent = '✅ Copiada'; }, function () { b.textContent = 'Use o botão direito › Copiar imagem'; }); }
+        catch (e) { b.textContent = 'Use o botão direito › Copiar imagem'; }
+      });
+    };
+  }).catch(function (e) { document.body.classList.remove('foto'); alertaErro(e); }).then(function () { btn.disabled = false; btn.textContent = '🖼️ Gerar imagem'; });
+}
+function alertaErro(e) { var d = document.createElement('div'); d.className = 'modal'; d.innerHTML = '<div class="cx" style="padding:20px">❌ ' + esc(e.message || e) + '<br><br><button class="btn">Fechar</button></div>'; d.querySelector('button').onclick = function () { d.remove(); }; document.body.appendChild(d); }
+
 function desenhar() {
   var S = D.semanas.filter(function (s) { return s.k === est.sem; })[0] || D.semanas[0], iS = D.semanas.indexOf(S), A = D.semanas[iS + 1] || null;
   var todasRows = filtrar(S.k, ''), rows = est.dia ? filtrar(S.k, est.dia) : todasRows;
@@ -159,6 +199,7 @@ function desenhar() {
   h += '<div class="filtros"><select id="fSem">' + D.semanas.map(function (s) { return '<option value="' + s.k + '"' + (s.k === S.k ? ' selected' : '') + '>' + s.k.replace('-', ' · ') + ' — ' + ddmm(s.dias[0]) + ' a ' + ddmm(s.dias[6]) + (s.aberta ? ' (em andamento)' : '') + '</option>'; }).join('') + '</select>';
   h += '<select id="fTurno"><option value="">Todos os turnos</option>' + Object.keys(turnos).sort().map(function (t) { return '<option' + (t === est.turno ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select>';
   h += '<select id="fPes"><option value="">Todo o pessoal</option>' + Object.keys(pessoas).sort(function (a, b) { return pessoas[a].localeCompare(pessoas[b]); }).map(function (k) { return '<option value="' + esc(k) + '"' + (k === est.pessoa ? ' selected' : '') + '>' + esc(pessoas[k]) + '</option>'; }).join('') + '</select>';
+  h += '<button class="btnimg" id="gerarImg" data-html2canvas-ignore="true">🖼️ Gerar imagem</button>';
   h += '<span style="margin-left:auto;color:var(--suave);font-size:12px">' + (est.esc === 'R' ? 'Returns = só os dias em que a pessoa fez atividade RI (RIReceiving, RIChecking, RIPutaway…)' : 'Geral = todo o pessoal da lista em todos os dias com scan in') + '</span></div>';
 
   // dias da semana (aproveitamento de cada dia)
@@ -231,6 +272,7 @@ function desenhar() {
   $('fPes').onchange = function () { est.pessoa = this.value; desenhar(); };
   [].forEach.call(document.querySelectorAll('[data-dia]'), function (b) { b.onclick = function () { var d = b.getAttribute('data-dia'); est.dia = est.dia === d ? '' : d; desenhar(); }; });
   [].forEach.call(document.querySelectorAll('[data-pes]'), function (b) { b.onclick = function () { var p = b.getAttribute('data-pes'); est.pessoa = est.pessoa === p ? '' : p; desenhar(); }; });
+  $('gerarImg').onclick = function () { gerarImagem(this, nomeEsc, S); };
   $('csv').onclick = function () {
     var l = [['Dia', 'Pessoa', 'Turno', 'Início', 'Fim', 'Minutos', 'Evento longo', 'Caiu vindo de', 'Voltou para']].concat(evO.map(function (e) { return [e.d, e.pes, e.turno, e.ini, e.fim, String(e.min).replace('.', ','), e.longo ? 'Sim' : 'Não', e.ant, e.dep]; }));
     var t = '\ufeff' + l.map(function (r) { return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(';'); }).join('\n');
