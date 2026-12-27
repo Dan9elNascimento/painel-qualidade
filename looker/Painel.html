@@ -120,6 +120,10 @@ function preparar(r) {
     s.dias = []; for (var i = 0; i < 7; i++) { var q = new Date(ini); q.setDate(ini.getDate() + i); s.dias.push(iso(q)); }
     s.aberta = s.dias[6] >= hoje(); return s;
   });
+  // Returns: só o idle que veio de atividade RI (RIReceiving, RIChecking, RIPutaway…) e só o tempo em RI
+  var riIdle = {};
+  ev.forEach(function (e) { e.ri = /^RI/i.test(e.ant); if (!e.ri) return; var k = e.lg + '|' + e.d, o = riIdle[k] = riIdle[k] || { idle: 0, longos: 0, maior: 0 }; o.idle += e.min; if (e.longo) o.longos++; if (e.min > o.maior) o.maior = e.min; });
+  dias.forEach(function (x) { var o = riIdle[x.lg + '|' + x.d] || { idle: 0, longos: 0, maior: 0 }; x.R = { cd: x.ri + o.idle, brk: 0, base: x.ri + o.idle, idle: o.idle, longos: o.longos, maior: o.maior }; });
   return { dias: dias, ev: ev, semanas: ls, em: r.em };
 }
 
@@ -132,13 +136,15 @@ function iniciar() {
 }
 
 function filtrar(semK, dia) {
-  return D.dias.filter(function (x) {
-    return x.sem === semK && (!dia || x.d === dia) && (est.esc === 'G' || x.ret) && (!est.turno || x.turno === est.turno) && (!est.pessoa || x.lg === est.pessoa);
+  var l = D.dias.filter(function (x) {
+    return x.sem === semK && (!dia || x.d === dia) && (est.esc === 'G' || x.ri > 0) && (!est.turno || x.turno === est.turno) && (!est.pessoa || x.lg === est.pessoa);
   });
+  if (est.esc === 'G') return l;
+  return l.map(function (x) { var y = {}; for (var k in x) y[k] = x[k]; for (var j in x.R) y[j] = x.R[j]; return y; });
 }
 function filtrarEv(semK, dia) {
   return D.ev.filter(function (x) {
-    return x.sem === semK && (!dia || x.d === dia) && (est.esc === 'G' || x.ret) && (!est.turno || x.turno === est.turno) && (!est.pessoa || x.lg === est.pessoa);
+    return x.sem === semK && (!dia || x.d === dia) && (est.esc === 'G' || (x.ret && x.ri)) && (!est.turno || x.turno === est.turno) && (!est.pessoa || x.lg === est.pessoa);
   });
 }
 function porPessoa(rows) {
@@ -196,13 +202,13 @@ function desenhar() {
 
   // opções dos filtros
   var turnos = {}, pessoas = {};
-  D.dias.filter(function (x) { return x.sem === S.k && (est.esc === 'G' || x.ret); }).forEach(function (x) { if (x.turno) turnos[x.turno] = 1; pessoas[x.lg] = x.pes; });
+  D.dias.filter(function (x) { return x.sem === S.k && (est.esc === 'G' || x.ri > 0); }).forEach(function (x) { if (x.turno) turnos[x.turno] = 1; pessoas[x.lg] = x.pes; });
   var h = '';
   h += '<div class="filtros"><select id="fSem">' + D.semanas.map(function (s) { return '<option value="' + s.k + '"' + (s.k === S.k ? ' selected' : '') + '>' + s.k.replace('-', ' · ') + ' — ' + ddmm(s.dias[0]) + ' a ' + ddmm(s.dias[6]) + (s.aberta ? ' (em andamento)' : '') + '</option>'; }).join('') + '</select>';
   h += '<select id="fTurno"><option value="">Todos os turnos</option>' + Object.keys(turnos).sort().map(function (t) { return '<option' + (t === est.turno ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select>';
   h += '<select id="fPes"><option value="">Todo o pessoal</option>' + Object.keys(pessoas).sort(function (a, b) { return pessoas[a].localeCompare(pessoas[b]); }).map(function (k) { return '<option value="' + esc(k) + '"' + (k === est.pessoa ? ' selected' : '') + '>' + esc(pessoas[k]) + '</option>'; }).join('') + '</select>';
   h += '<button class="btnimg" id="gerarImg" data-html2canvas-ignore="true">🖼️ Gerar imagem</button>';
-  h += '<span style="margin-left:auto;color:var(--suave);font-size:12px">' + (est.esc === 'R' ? 'Returns = só os dias em que a pessoa fez atividade RI (RIReceiving, RIChecking, RIPutaway…)' : 'Geral = todo o pessoal da lista em todos os dias com scan in') + '</span></div>';
+  h += '<span style="margin-left:auto;color:var(--suave);font-size:12px">' + (est.esc === 'R' ? 'Returns = só o tempo em atividades RI e só o idle que veio de RI (RIReceiving, RIChecking, RIPutaway…)' : 'Geral = todo o pessoal da lista em todos os dias com scan in') + '</span></div>';
 
   // dias da semana (aproveitamento de cada dia)
   var valDia = S.dias.map(function (d) { return aproveitamento(porPessoa(todasRows.filter(function (x) { return x.d === d; }))); });
@@ -218,7 +224,7 @@ function desenhar() {
   h += '<span>Acima de 8%<span class="pill' + (acima ? ' ruim' : '') + '">' + acima + ' de ' + ps.length + '</span></span>';
   h += '<span>Eventos longos<span class="pill' + (longos ? ' ruim' : '') + '">' + longos + '</span></span>';
   h += '<span>Em idle<span class="pill">' + hm(totIdle) + '</span></span></div></div>';
-  h += '<div class="grande"><div class="v">' + (aprov == null ? '—' : (bate ? '✅ ' : '❌ ') + pc(aprov)) + '</div><div class="l">aproveitamento (meta ≥ 92%) · 100% − ' + pc(mIdle) + ' de idle, média do pessoal</div></div></div>';
+  h += '<div class="grande"><div class="v">' + (aprov == null ? '—' : (bate ? '✅ ' : '❌ ') + pc(aprov)) + '</div><div class="l">aproveitamento (meta ≥ 92%) · 100% − ' + pc(mIdle) + ' de idle, média do pessoal' + (est.esc === 'R' ? ' · idle de RI ÷ (tempo em RI + idle de RI)' : '') + '</div></div></div>';
 
   // linha de cards
   h += '<div class="grid">';
@@ -248,7 +254,7 @@ function desenhar() {
   h += '</div></div>';
 
   // por pessoa
-  h += '<div class="card" style="margin-bottom:14px"><h3>👥 Por pessoa <small>' + (est.dia ? 'dia ' + ddmm(est.dia) : 'semana') + ' · aproveitamento = 100% − % idle · dias: minutos em idle (cor = % do dia)</small></h3><div class="rolar"><table><thead><tr><th>PESSOA</th><th class="n">TURNO</th>' + (est.dia ? '<th class="n">SCAN IN</th><th class="n">SCAN OUT</th>' : '<th class="n">DIAS</th>') + '<th class="n">NO CD</th><th class="n">IDLE</th><th class="n">% IDLE</th><th class="n">APROVEIT.</th>' + (est.dia ? '' : '<th class="n">VS SEM. ANT.</th>') + '<th class="n">EV. LONGOS</th><th class="n">MAIOR IDLE</th><th>MAIS CAIU VINDO DE</th>' + (est.dia ? '' : S.dias.map(function (d, i) { return '<th class="n">' + DS[i] + ' ' + ddmm(d) + '</th>'; }).join('')) + '</tr></thead><tbody>';
+  h += '<div class="card" style="margin-bottom:14px"><h3>👥 Por pessoa <small>' + (est.dia ? 'dia ' + ddmm(est.dia) : 'semana') + ' · aproveitamento = 100% − % idle · dias: minutos em idle (cor = % do dia)</small></h3><div class="rolar"><table><thead><tr><th>PESSOA</th><th class="n">TURNO</th>' + (est.dia ? '<th class="n">SCAN IN</th><th class="n">SCAN OUT</th>' : '<th class="n">DIAS</th>') + '<th class="n">' + (est.esc === 'R' ? 'EM RETURNS' : 'NO CD') + '</th><th class="n">IDLE</th><th class="n">% IDLE</th><th class="n">APROVEIT.</th>' + (est.dia ? '' : '<th class="n">VS SEM. ANT.</th>') + '<th class="n">EV. LONGOS</th><th class="n">MAIOR IDLE</th><th>MAIS CAIU VINDO DE</th>' + (est.dia ? '' : S.dias.map(function (d, i) { return '<th class="n">' + DS[i] + ' ' + ddmm(d) + '</th>'; }).join('')) + '</tr></thead><tbody>';
   ps.forEach(function (p) {
     var a = mapaA[p.lg], dd = a ? ((1 - p.p) - (1 - a.p)) * 100 : null, mp = {};
     evs.forEach(function (e) { if (e.lg === p.lg) mp[e.ant] = (mp[e.ant] || 0) + e.min; });
