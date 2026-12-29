@@ -361,9 +361,19 @@ function attr(t) { return esc(t).replace(/\n/g, '&#10;'); }
 /* ================= Dados ================= */
 function carregar() {
   $('app').innerHTML = '<div class="carregando"><div><div class="spin"></div>Carregando os dados da planilha…</div></div>';
-  google.script.run.withSuccessHandler(function (r) { D = preparar(r); iniciar(); }).withFailureHandler(function (e) { $('app').innerHTML = '<div class="carregando">Não consegui ler a planilha: ' + esc(e.message) + '</div>'; }).dados();
+  google.script.run.withSuccessHandler(function (r) { RAW = r; D = preparar(r); iniciar(); hcFundo(r); }).withFailureHandler(function (e) { $('app').innerHTML = '<div class="carregando">Não consegui ler a planilha: ' + esc(e.message) + '</div>'; }).dados();
 }
-var HC = {};
+var HC = {}, RAW = null, hcFeito = false;
+// Relê a LISTA DE HC em segundo plano (é lenta) quando o turno guardado tem mais de 6h
+function hcFundo(r) {
+  if (hcFeito || !google.script.run.atualizarHc) return;
+  if (r.hcEm && (Date.now() - new Date(r.hcEm).getTime()) < 6 * 3600e3) return;
+  hcFeito = true;
+  google.script.run.withSuccessHandler(function (m) {
+    if (!m || !RAW) return;
+    RAW.hc = m; var e = est.esc, s = est.sem; D = preparar(RAW); est.esc = e; est.sem = s; desenhar();
+  }).withFailureHandler(function () {}).atualizarHc();
+}
 function tHc(lg, t) { var h = HC[String(lg).trim().toLowerCase().split('@')[0]]; return (h && h.t) ? h.t : String(t); }
 function preparar(r) {
   HC = (r.hc && !r.hc._erro) ? r.hc : {};

@@ -58,10 +58,32 @@ function dados() {
       return r.map(function (v) { return v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : v; });
     });
   }
-  var hc = {};
-  try { hc = listaHc(); } catch (e) { hc = { _erro: String(e.message || e) }; }
-  return { dias: ler('Dias'), eventos: ler('Eventos'), hc: hc, em: new Date().toISOString() };
+  var pr = PropertiesService.getScriptProperties(), hc = {};
+  try { hc = JSON.parse(pr.getProperty('HC_MAPA') || '{}'); } catch (e) {}
+  aplicarExcecoes(hc);
+  return { dias: ler('Dias'), eventos: ler('Eventos'), hc: hc, hcEm: pr.getProperty('HC_EM') || '', em: new Date().toISOString() };
 }
+
+// A LISTA DE HC é pesada (demora ~1 min pra abrir). Por isso a página carrega com o turno
+// guardado e chama atualizarHc() em segundo plano, que relê a lista e guarda só o pessoal do dash.
+function atualizarHc() {
+  if (!podeVer()) throw new Error('sem acesso');
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(1000)) return null;
+  try {
+    var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName('Dias'), quem = {};
+    if (sh && sh.getLastRow() > 1) sh.getRange(2, 7, sh.getLastRow() - 1, 1).getValues().forEach(function (r) { var lg = String(r[0]).trim().toLowerCase().split('@')[0]; if (lg) quem[lg] = 1; });
+    var tudo = listaHc(), m = {};
+    Object.keys(quem).forEach(function (lg) { if (tudo[lg]) m[lg] = { t: tudo[lg].t, s: tudo[lg].s }; });
+    var pr = PropertiesService.getScriptProperties();
+    pr.setProperty('HC_MAPA', JSON.stringify(m));
+    pr.setProperty('HC_EM', new Date().toISOString());
+    aplicarExcecoes(m);
+    return m;
+  } finally { lock.releaseLock(); }
+}
+
+function aplicarExcecoes(m) { Object.keys(HC_EXCECOES).forEach(function (lg) { var x = m[lg] = m[lg] || {}; var e = HC_EXCECOES[lg]; for (var q in e) x[q] = e[q]; }); return m; }
 
 // Turno e setor vêm da LISTA DE HC (só leitura). Lê apenas as colunas de turno, setor,
 // processo e login — nada de CPF ou outros dados pessoais.
@@ -70,8 +92,6 @@ var HC_ID = '__HC_ID__', HC_GID = 602516479; // o ID real fica só no editor do 
 var HC_EXCECOES = {}; // preenchido só no editor (login: { s: 'QUALIDADE' })
 
 function listaHc() {
-  var cache = CacheService.getScriptCache(), c = cache.get('hc_v1');
-  if (c) return JSON.parse(c);
   var ss = SpreadsheetApp.openById(HC_ID), sh = null;
   ss.getSheets().forEach(function (x) { if (x.getSheetId() === HC_GID) sh = x; });
   if (!sh) sh = ss.getSheetByName('LISTA');
@@ -90,8 +110,6 @@ function listaHc() {
       m[lg] = { t: String(turno[k][0]).trim().toUpperCase(), s: String(setor ? setor[k][0] : '').trim().toUpperCase(), pr: String(proc ? proc[k][0] : '').trim().toUpperCase(), a: ativo };
     });
   }
-  Object.keys(HC_EXCECOES).forEach(function (lg) { var x = m[lg] = m[lg] || {}; var e = HC_EXCECOES[lg]; for (var q in e) x[q] = e[q]; });
-  try { cache.put('hc_v1', JSON.stringify(m), 3600); } catch (e) {}
   return m;
 }
 
