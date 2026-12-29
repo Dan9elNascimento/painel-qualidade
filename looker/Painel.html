@@ -123,6 +123,18 @@ button, select { font-family:inherit; }
 .hb { display:flex; flex-direction:column; gap:9px; }
 .hb .it { display:grid; grid-template-columns:1fr auto 48px; gap:4px 10px; align-items:center; cursor:default; padding:2px 4px; border-radius:6px; }
 .hb .it:hover { background:var(--linha); }
+.hb .it.clic { cursor:pointer; }
+.hb .it.aberto { background:#FFF3EE; }
+.hb .nm .seta { display:inline-block; width:12px; color:var(--lar); font-size:10px; }
+.hb .nm small { font-weight:500; color:var(--fraco); font-size:11px; margin-left:4px; }
+.quem { margin:-4px 0 4px 16px; border-left:3px solid var(--lar); background:#FFF8F5; border-radius:0 8px 8px 0; padding:6px 10px; display:flex; flex-direction:column; gap:7px; max-height:260px; overflow:auto; }
+.qp { display:grid; grid-template-columns:1fr auto; gap:3px 10px; font-size:12px; }
+.qn b { font-weight:700; } .qn small { display:block; color:var(--fraco); font-size:10.5px; }
+.qt { font-family:var(--mono); font-weight:700; color:var(--verm); text-align:right; }
+.qe { grid-column:1 / 3; display:flex; flex-wrap:wrap; gap:4px; }
+.qe span { font-family:var(--mono); font-size:10.5px; background:#fff; border:1px solid var(--linha); border-radius:5px; padding:1px 6px; color:var(--suave); }
+.qe span b { color:var(--txt); }
+body.foto .quem { max-height:none; }
 .hb .nm { font-size:12.5px; font-weight:600; color:var(--txt); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .hb .tm { font-family:var(--mono); font-size:12px; font-weight:700; text-align:right; }
 .hb .pc { font-family:var(--mono); font-size:11px; font-weight:700; text-align:center; border-radius:5px; padding:2px 0; }
@@ -292,7 +304,7 @@ body.foto .deco-sacola { display:none; }
 <script>
 /* ================= Estado e utilitários ================= */
 var META = 0.92, LIM = 0.08, D = null, LOGO = document.querySelector('.marca img').getAttribute('src');
-var est = { esc: 'G', sem: '', dia: '', turno: '', pessoa: '', ord: 'p', dir: -1 };
+var est = { esc: 'G', sem: '', dia: '', turno: '', pessoa: '', ord: 'p', dir: -1, orig: '' };
 var DS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 var ART = {
   trofeu: '<svg viewBox="0 0 48 48"><defs><linearGradient id="gOuro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD24C"/><stop offset="1" stop-color="#F59E0B"/></linearGradient></defs><path d="M14 6h20v12a10 10 0 0 1-20 0V6Z" fill="url(#gOuro)"/><path d="M14 9H7v4a7 7 0 0 0 7 7M34 9h7v4a7 7 0 0 1-7 7" fill="none" stroke="#F59E0B" stroke-width="3.2" stroke-linecap="round"/><path d="M21 28h6v7h-6z" fill="#F59E0B"/><rect x="14" y="35" width="20" height="6" rx="2" fill="#B45309"/><path d="M19 10v7" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".7"/></svg>',
@@ -351,12 +363,15 @@ function carregar() {
   $('app').innerHTML = '<div class="carregando"><div><div class="spin"></div>Carregando os dados da planilha…</div></div>';
   google.script.run.withSuccessHandler(function (r) { D = preparar(r); iniciar(); }).withFailureHandler(function (e) { $('app').innerHTML = '<div class="carregando">Não consegui ler a planilha: ' + esc(e.message) + '</div>'; }).dados();
 }
+var HC = {};
+function tHc(lg, t) { var h = HC[String(lg).trim().toLowerCase().split('@')[0]]; return (h && h.t) ? h.t : String(t); }
 function preparar(r) {
+  HC = (r.hc && !r.hc._erro) ? r.hc : {};
   var dias = r.dias.filter(function (x) { return x[0]; }).map(function (x) {
-    return { d: String(x[0]).slice(0, 10), sem: String(x[2]), pes: String(x[5]), lg: String(x[6]), turno: String(x[7]), ret: x[8] === 'Sim', sin: String(x[9]), sout: String(x[10]), cd: +x[11] || 0, brk: +x[12] || 0, base: +x[13] || 0, idle: +x[14] || 0, ri: +x[15] || 0, longos: +x[18] || 0, maior: +x[19] || 0 };
+    return { d: String(x[0]).slice(0, 10), sem: String(x[2]), pes: String(x[5]), lg: String(x[6]), turno: tHc(x[6], x[7]), ret: x[8] === 'Sim', sin: String(x[9]), sout: String(x[10]), cd: +x[11] || 0, brk: +x[12] || 0, base: +x[13] || 0, idle: +x[14] || 0, ri: +x[15] || 0, longos: +x[18] || 0, maior: +x[19] || 0 };
   });
   var ev = r.eventos.filter(function (x) { return x[0]; }).map(function (x) {
-    return { d: String(x[0]).slice(0, 10), sem: String(x[2]), pes: String(x[5]), lg: String(x[6]), turno: String(x[7]), ret: x[8] === 'Sim', ini: String(x[9]), fim: String(x[10]), min: +x[11] || 0, longo: x[12] === 'Sim', ant: rot(String(x[13])), dep: rot(String(x[14])) };
+    return { d: String(x[0]).slice(0, 10), sem: String(x[2]), pes: String(x[5]), lg: String(x[6]), turno: tHc(x[6], x[7]), ret: x[8] === 'Sim', ini: String(x[9]), fim: String(x[10]), min: +x[11] || 0, longo: x[12] === 'Sim', ant: rot(String(x[13])), dep: rot(String(x[14])) };
   });
   var semanas = {};
   dias.forEach(function (x) { var s = semanas[x.sem] = semanas[x.sem] || { k: x.sem, min: x.d, max: x.d }; if (x.d < s.min) s.min = x.d; if (x.d > s.max) s.max = x.d; });
@@ -456,13 +471,21 @@ function desenhar() {
   h += '<div class="legenda"><span><i style="background:var(--lar)"></i>Na meta</span><span><i style="background:var(--verm)"></i>Abaixo da meta</span><span><i style="background:var(--navy);height:2px;vertical-align:3px"></i>Meta 92%</span></div></div>';
 
   // de onde caíram
-  var ants = {}; evs.forEach(function (e) { var o = ants[e.ant] = ants[e.ant] || { m: 0, n: 0, p: {} }; o.m += e.min; o.n++; o.p[e.lg] = 1; });
+  var ants = {}; evs.forEach(function (e) { var o = ants[e.ant] = ants[e.ant] || { m: 0, n: 0, p: {} }; o.m += e.min; o.n++; var q = o.p[e.lg] = o.p[e.lg] || { nome: e.pes, turno: e.turno, m: 0, ev: [] }; q.m += e.min; q.ev.push(e); });
   var ka = Object.keys(ants).sort(function (a, b) { return ants[b].m - ants[a].m; }), totA = ka.reduce(function (a, k) { return a + ants[k].m; }, 0);
-  h += '<div class="card"><div class="card-h"><div class="ico cor">' + ART.pino + '</div><div><h3>De onde caíram em idle</h3><p>Atividade logo antes do idle · tempo e participação</p></div></div><div class="hb">';
+  h += '<div class="card"><div class="card-h"><div class="ico cor">' + ART.pino + '</div><div><h3>De onde caíram em idle</h3><p>Atividade logo antes do idle · clique para ver quem caiu</p></div></div><div class="hb">';
   if (!ka.length) h += '<div class="vazio">Sem eventos de idle no filtro.</div>';
   ka.slice(0, 9).forEach(function (k) {
     var o = ants[k], q = o.m / totA;
-    h += '<div class="it" data-tip="<b>' + attr(k) + '</b><br>' + hm(o.m) + ' em idle (' + Math.round(q * 100) + '%)<br>' + o.n + ' eventos · ' + Object.keys(o.p).length + ' pessoas"><div class="nm">' + esc(k) + '</div><div class="tm">' + hm(o.m) + '</div><div class="pc ' + (q >= 0.3 ? 'cr' : q >= 0.15 ? 'at' : 'ok') + '">' + Math.round(q * 100) + '%</div><div class="tr"><div style="width:' + (o.m / ants[ka[0]].m * 100) + '%"></div></div></div>';
+    var aberto = est.orig === k;
+    h += '<div class="it clic' + (aberto ? ' aberto' : '') + '" data-orig="' + attr(k) + '" data-tip="<b>' + attr(k) + '</b><br>' + hm(o.m) + ' em idle (' + Math.round(q * 100) + '%)<br>' + o.n + ' eventos · ' + Object.keys(o.p).length + ' pessoas<br><i>clique para ver quem</i>"><div class="nm"><span class="seta">' + (aberto ? '▾' : '▸') + '</span>' + esc(k) + ' <small>' + Object.keys(o.p).length + ' pess.</small></div><div class="tm">' + hm(o.m) + '</div><div class="pc ' + (q >= 0.3 ? 'cr' : q >= 0.15 ? 'at' : 'ok') + '">' + Math.round(q * 100) + '%</div><div class="tr"><div style="width:' + (o.m / ants[ka[0]].m * 100) + '%"></div></div></div>';
+    if (aberto) {
+      var pp = Object.keys(o.p).map(function (lg) { return o.p[lg]; }).sort(function (a, b) { return b.m - a.m; });
+      h += '<div class="quem">' + pp.map(function (x) {
+        x.ev.sort(function (a, b) { return b.min - a.min; });
+        return '<div class="qp"><div class="qn"><b>' + esc(x.nome) + '</b><small>' + esc(x.turno || '—') + ' · ' + x.ev.length + ' evento(s)</small></div><div class="qt">' + hm(x.m) + '</div><div class="qe">' + x.ev.slice(0, 4).map(function (e) { return '<span>' + DS[dt(e.d).getDay()] + ' ' + ddmm(e.d) + ' · ' + esc(e.ini) + '–' + esc(e.fim) + ' <b>' + hm(e.min) + '</b></span>'; }).join('') + (x.ev.length > 4 ? '<span>+' + (x.ev.length - 4) + '</span>' : '') + '</div></div>';
+      }).join('') + '</div>';
+    }
   });
   h += '</div></div>';
 
@@ -553,6 +576,7 @@ function desenhar() {
   $('navG').className = 'nav' + (R ? '' : ' on'); $('navR').className = 'nav' + (R ? ' on' : '');
   $('fSem').onchange = function () { est.sem = this.value; est.dia = ''; desenhar(); };
   $('fTurno').onchange = function () { est.turno = this.value; desenhar(); };
+  [].forEach.call(document.querySelectorAll('.hb .it.clic'), function (el) { el.onclick = function () { var k = el.getAttribute('data-orig'); est.orig = est.orig === k ? '' : k; desenhar(); }; });
   $('fPes').onchange = function () { est.pessoa = this.value; desenhar(); };
   $('sG').onclick = function () { trocar('G'); }; $('sR').onclick = function () { trocar('R'); };
   if ($('hmTog')) $('hmTog').onclick = function () { est.hmDias = !est.hmDias; desenhar(); };

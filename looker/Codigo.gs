@@ -58,7 +58,41 @@ function dados() {
       return r.map(function (v) { return v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : v; });
     });
   }
-  return { dias: ler('Dias'), eventos: ler('Eventos'), em: new Date().toISOString() };
+  var hc = {};
+  try { hc = listaHc(); } catch (e) { hc = { _erro: String(e.message || e) }; }
+  return { dias: ler('Dias'), eventos: ler('Eventos'), hc: hc, em: new Date().toISOString() };
+}
+
+// Turno e setor vêm da LISTA DE HC (só leitura). Lê apenas as colunas de turno, setor,
+// processo e login — nada de CPF ou outros dados pessoais.
+var HC_ID = '__HC_ID__', HC_GID = 602516479; // o ID real fica só no editor do Apps Script
+// Exceções combinadas com a qualidade (o HC ainda não foi atualizado)
+var HC_EXCECOES = {}; // preenchido só no editor (login: { s: 'QUALIDADE' })
+
+function listaHc() {
+  var cache = CacheService.getScriptCache(), c = cache.get('hc_v1');
+  if (c) return JSON.parse(c);
+  var ss = SpreadsheetApp.openById(HC_ID), sh = null;
+  ss.getSheets().forEach(function (x) { if (x.getSheetId() === HC_GID) sh = x; });
+  if (!sh) sh = ss.getSheetByName('LISTA');
+  var nc = sh.getLastColumn(), nl = sh.getLastRow(), lin = 0, cab = null;
+  var topo = sh.getRange(1, 1, Math.min(5, nl), nc).getDisplayValues();
+  for (var i = 0; i < topo.length; i++) if (topo[i].indexOf('Turno') >= 0 && topo[i].indexOf('WMS Account/Email') >= 0) { lin = i + 1; cab = topo[i]; break; }
+  if (!cab) throw new Error('cabeçalho da LISTA não encontrado');
+  function col(nome) { var j = cab.indexOf(nome); return j < 0 ? null : sh.getRange(lin + 1, j + 1, nl - lin, 1).getDisplayValues(); }
+  var turno = col('Turno'), setor = col('Setor'), proc = col('Processo'), status = col('Status'), wms = col('WMS Account/Email'), mail = col('E-mail Shopee');
+  var m = {};
+  for (var k = 0; k < turno.length; k++) {
+    var ativo = !status || /ATIVO/i.test(status[k][0]);
+    [wms && wms[k][0], mail && mail[k][0]].forEach(function (e) {
+      var lg = String(e || '').trim().toLowerCase().split('@')[0];
+      if (!lg || (m[lg] && m[lg].a && !ativo)) return;
+      m[lg] = { t: String(turno[k][0]).trim().toUpperCase(), s: String(setor ? setor[k][0] : '').trim().toUpperCase(), pr: String(proc ? proc[k][0] : '').trim().toUpperCase(), a: ativo };
+    });
+  }
+  Object.keys(HC_EXCECOES).forEach(function (lg) { var x = m[lg] = m[lg] || {}; var e = HC_EXCECOES[lg]; for (var q in e) x[q] = e[q]; });
+  try { cache.put('hc_v1', JSON.stringify(m), 3600); } catch (e) {}
+  return m;
 }
 
 function gravarAba(ss, nome, cab, grupos, linhas) {
