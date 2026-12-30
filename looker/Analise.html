@@ -316,8 +316,9 @@ function retDia(d) {
   return { proc: a, put: b, back: c };
 }
 function hcAte(d) { // último retrato do HC por LC até o dia
-  var ks = Object.keys(D.kv).filter(function (x) { return x <= d && D.kv[x].hc_lc; }).sort();
-  return ks.length ? { d: ks[ks.length - 1], o: D.kv[ks[ks.length - 1]].hc_lc } : null;
+  var todos = Object.keys(D.kv).filter(function (x) { return D.kv[x].hc_lc; }).sort(), ks = todos.filter(function (x) { return x <= d; });
+  var k = ks.length ? ks[ks.length - 1] : todos[0]; // antes do 1º retrato, usa o mais antigo que existe
+  return k ? { d: k, o: D.kv[k].hc_lc } : null;
 }
 function rolling(dFim) { // RR 7 dias: soma RR / soma pedidos
   var r = 0, o = 0, n = 0;
