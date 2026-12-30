@@ -523,7 +523,7 @@ function desenhar() {
   // ---------- placar ----------
   var ok = r1 && r1.rate <= META_RR;
   h += '<div class="placar">';
-  h += placa('sec-rr', 'RR D-1 · ' + ddmm(d1), '<i class="cnt" data-v="' + (r1 ? r1.rate : '') + '" data-f="rr">' + rrTx(r1 && r1.rate) + '</i>', r1 ? '<span class="st ' + (ok ? 'ok' : 'cr') + '">' + (ok ? 'Dentro da meta' : 'Acima da meta') + '</span>' + delta(r1.rate, r2 && r2.rate, true, 'pp') : 'sem dado', spark(dias, rrD1V), 'dest');
+  h += placa('sec-rr', 'RR D-1 · ' + ddmm(d1), '<i class="cnt" data-v="' + (r1 ? r1.rate : '') + '" data-f="rr">' + rrTx(r1 && r1.rate) + '</i>', r1 ? '<span class="st ' + (ok ? 'ok' : 'cr') + '">' + (ok ? 'Dentro do target' : 'Acima do target') + '</span>' + delta(r1.rate, r2 && r2.rate, true, 'pp') : 'sem dado', spark(dias, rrD1V), 'dest');
   h += placa('sec-pes', 'Novatos · onboarding', '<i class="cnt" data-v="' + (onS ? onS.tot : '') + '">' + n0(onS && onS.tot) + '</i>', 'semana ' + n0(somaV(onV)), spark(dias, onV));
   h += placa('sec-pes', 'HC em curva (LC0–LC4)', '<i class="cnt" data-v="' + (hc ? hc.o.tot - (hc.o.LC5 || 0) : '') + '">' + (hc ? n0(hc.o.tot - (hc.o.LC5 || 0)) : '—') + '</i>', hc ? 'de ' + n0(hc.o.tot) + ' no HC' : 'lendo o HC…', '');
   h += placa('sec-tre', 'Treinados no dia', '<i class="cnt" data-v="' + (trS ? trS.tot : '') + '">' + n0(trS && trS.tot) + '</i>', 'semana ' + n0(somaV(trV)), spark(dias, trV));
@@ -533,15 +533,19 @@ function desenhar() {
 
   // ---------- 1. RR ----------
   var c = '<div class="g-rr"><div class="card gcard"><div class="ch"><h3>RR D-1</h3><span class="chip">' + ddmm(d1) + '</span></div>' + grafGauge(r1 && r1.rate, META_RR) +
-    '<div class="gauge-v ' + (r1 ? (ok ? 'ok' : 'cr') : '') + '"><b class="cnt" data-v="' + (r1 ? r1.rate : '') + '" data-f="rr">' + rrTx(r1 && r1.rate) + '</b><span>meta ≤ ' + rrTx(META_RR) + '</span></div>' +
+    '<div class="gauge-v ' + (r1 ? (ok ? 'ok' : 'cr') : '') + '"><b class="cnt" data-v="' + (r1 ? r1.rate : '') + '" data-f="rr">' + rrTx(r1 && r1.rate) + '</b><span>target ≤ ' + rrTx(META_RR) + '</span></div>' +
     '<div class="trio">' + [[r2, d2, 'D-2'], [r3, d3, 'D-3']].map(function (x) { return '<div><span>RR ' + x[2] + ' · ' + ddmm(x[1]) + '</span><b class="' + (x[0] ? (x[0].rate <= META_RR ? 'ok' : 'cr') : '') + '">' + rrTx(x[0] && x[0].rate) + '</b></div>'; }).join('') +
     '<div><span>7 rolling days</span><b class="' + (rol ? (rol.rate <= META_RR ? 'ok' : 'cr') : '') + '">' + rrTx(rol && rol.rate) + '</b></div></div>' +
     '<div class="rr-info">' + (r1 ? n0(r1.rr) + ' RRs em ' + n0(r1.ord) + ' pedidos expedidos' : 'Sem dado de RR para ' + ddmm(d1)) + '</div></div>';
   function rrSemana(ds) { var r = 0, o = 0; ds.forEach(function (d) { var x = rrDia(d); if (x && x.ord) { r += x.rr; o += x.ord; } }); return o ? r / o * 100 : null; }
   var rsA = rrSemana(dias), rsB = rrSemana(diasAnt);
-  c += '<div class="card"><div class="ch"><h3>Evolução do RR na semana</h3><div class="leg"><i class="l1"></i>' + sem.rot + '<i class="l2"></i>' + semAnt.rot + '</div></div>' +
-    grafLinha(dias, [{ nome: semAnt.rot, vals: rrVA, cor: COR.cinza, trac: 1 }, { nome: sem.rot, vals: rrV, cor: COR.lar, area: 1 }], { meta: META_RR, metaTx: 'meta ' + rrTx(META_RR), fmt: rrTx, fmtEixo: function (v) { return v.toFixed(2).replace('.', ','); }, base: 0.5, ruim: function (v) { return v > META_RR; }, W: 820, h: 300 }) +
-    '<div class="rodape-card"><span>RR da ' + sem.rot + ' <b>' + rrTx(rsA) + '</b></span><span>' + semAnt.rot + ' <b>' + rrTx(rsB) + '</b> ' + delta(rsA, rsB, true, 'pp') + '</span></div></div></div>';
+  var sqV = dias.map(function (d) { var x = kv(d).sssq; return x && x.pct != null ? x.pct : null; }), sqVA = diasAnt.map(function (d) { var x = kv(d).sssq; return x && x.pct != null ? x.pct : null; });
+  function sqSem(ds) { var a = 0, b = 0; ds.forEach(function (d) { var x = kv(d).sssq; if (x && x.ped) { a += x.sssq; b += x.ped; } }); return b ? a / b * 100 : null; }
+  var sqA = sqSem(dias), sqB = sqSem(diasAnt), pcTx = function (v) { return v == null ? '—' : v.toFixed(1).replace('.', ',') + '%'; };
+  var sqTodos = sqV.concat(sqVA).filter(function (v) { return v != null; }), sqBase = sqTodos.length ? Math.max(0, Math.floor(Math.min.apply(null, sqTodos) - 4)) : 80;
+  c += '<div class="card"><div class="ch"><h3>Evolução do SSSQ na semana · BRFPE1</h3><span class="chs">pedidos SSSQ ÷ pedidos criados</span><div class="leg"><i class="l1"></i>' + sem.rot + '<i class="l2"></i>' + semAnt.rot + '</div></div>' +
+    grafLinha(dias, [{ nome: semAnt.rot, vals: sqVA, cor: COR.cinza, trac: 1 }, { nome: sem.rot, vals: sqV, cor: COR.lar, area: 1 }], { fmt: pcTx, fmtEixo: function (v) { return v.toFixed(0) + '%'; }, base: sqBase, W: 820, h: 300 }) +
+    '<div class="rodape-card"><span>SSSQ da ' + sem.rot + ' <b>' + pcTx(sqA) + '</b></span><span>' + semAnt.rot + ' <b>' + pcTx(sqB) + '</b> ' + delta(sqA, sqB, false, 'pp') + '</span><span>RR da ' + sem.rot + ' <b>' + rrTx(rsA) + '</b> · ' + semAnt.rot + ' ' + rrTx(rsB) + '</span></div></div></div>';
   // motivos: barras empilhadas por dia
   var MC = { 'SPILLED CONTENTS': '#EE4D2D', 'WRONG ITEM': '#F7A928', 'ITEM MISSING': '#1B2433', 'DAMAGED OTHERS': '#FF8A3D', 'BROKEN PRODUCTS': '#9B1C0E', 'FUNCTIONAL DMG': '#667085', 'EXPIRED PRODUCT': '#D0D5DD' };
   var motSem = {}, rrTotSem = 0;
@@ -561,7 +565,7 @@ function desenhar() {
     c += '<ol class="skus">' + sk.top.map(function (x, i) { return '<li><span class="sk-n">' + (i + 1) + '</span><div class="sk-t"><b>' + esc(x.n) + '</b><span>' + esc(x.l) + ' · <code>' + esc(x.s) + '</code></span><div class="sk-bar"><i style="width:' + (x.q / mx * 100) + '%"></i></div></div><div class="sk-q"><b>' + x.q + '</b><span>' + esc((x.m || '').toLowerCase()) + '</span></div></li>'; }).join('') + '</ol>';
   } else c += '<div class="vazio">Os SKUs desse dia ainda não estão no RR_BASE.</div>';
   c += '</div></div>';
-  h += secao('sec-rr', '01', 'Qualidade · RR — Return Rate', 'Pedidos devolvidos ÷ pedidos expedidos · RR mostra D-1, D-2 e D-3 do dia escolhido', c);
+  h += secao('sec-rr', '01', 'Qualidade · RR — Return Rate', 'Pedidos devolvidos ÷ pedidos expedidos · RR mostra D-1, D-2 e D-3 do dia escolhido · target ' + rrTx(META_RR), c);
 
   // ---------- 2. Pessoas ----------
   var iA = iS < 0 ? 6 : iS;

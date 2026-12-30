@@ -250,6 +250,29 @@ function anColetarRR() {
   return itens;
 }
 
+// SSSQ do BRFPE1 (OPS - Health Check Fullfilment · aba "Daily Orders - Order Type", só leitura):
+// % de pedidos SSSQ = SSSQ ÷ Created Orders, por dia. A planilha só mostra ~11 dias; o histórico fica na aba Analise.
+var AN_OPS_ID = '__OPS_ID__';
+function anColetarSSSQ() {
+  var sh = SpreadsheetApp.openById(AN_OPS_ID).getSheetByName('Daily Orders - Order Type');
+  var g = sh.getRange(1, 1, Math.min(sh.getLastRow(), 200), Math.min(sh.getLastColumn(), 60)).getDisplayValues(), itens = [];
+  var lin = -1; for (var i = 0; i < g.length; i++) if (String(g[i][0]).trim() === 'BRFPE1') { lin = i; break; }
+  if (lin < 0) throw new Error('bloco BRFPE1 não encontrado');
+  var rCri = -1, rS = -1;
+  for (var k = lin + 1; k < Math.min(g.length, lin + 14); k++) {
+    var t = String(g[k][0]).trim();
+    if (t === 'Created Orders' && rCri < 0) rCri = k;
+    else if (t === 'SSSQ' && rS < 0) rS = k;
+  }
+  if (rCri < 0 || rS < 0) throw new Error('linhas Created Orders/SSSQ não encontradas');
+  for (var c = 1; c < g[0].length; c++) {
+    if (!/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/i.test(String(g[1][c]))) continue;   // só as colunas diárias
+    var d = anIso(g[2][c]), ped = anNum(g[rCri][c]), ss = anNum(g[rS][c]);
+    if (d && ped) itens.push([d, 'sssq', { pct: ss / ped * 100, sssq: ss, ped: ped }]);
+  }
+  return itens;
+}
+
 // onboarding e treinamento: contados direto da planilha (todo o histórico)
 function anOnbTrein() {
   var c = CacheService.getScriptCache(), x = c.get('an_onb');
@@ -330,9 +353,10 @@ function analiseDados() {
   if (!podeVer()) throw new Error('sem acesso');
   var pr = PropertiesService.getScriptProperties(), erros = {};
   // RR: no máximo a cada 30 min relê as planilhas de origem
-  var rrEm = Number(pr.getProperty('AN_RR_EM2') || 0);
+  var rrEm = Number(pr.getProperty('AN_RR_EM3') || 0);
   if (Date.now() - rrEm > 30 * 60000) {
-    try { anGravar(anColetarRR(), 'auto'); pr.setProperty('AN_RR_EM2', String(Date.now())); } catch (e) { erros.rr = String(e.message || e); }
+    try { anGravar(anColetarRR(), 'auto'); pr.setProperty('AN_RR_EM3', String(Date.now())); } catch (e) { erros.rr = String(e.message || e); }
+    try { anGravar(anColetarSSSQ(), 'auto'); } catch (e) { erros.sssq = String(e.message || e); }
   }
   var ot = {};
   try { ot = anOnbTrein(); } catch (e) { erros.onb = String(e.message || e); }
