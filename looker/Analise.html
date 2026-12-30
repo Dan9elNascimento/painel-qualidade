@@ -183,7 +183,7 @@ main { max-width:1440px; margin:0 auto; padding:22px 28px 40px; }
 .cmp b { font-family:var(--num); color:var(--navy); }
 .cmp.v { margin:14px 0 0; text-align:left; background:var(--linha); border-radius:12px; padding:10px 12px; }
 .pt { display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:800; padding:3px 9px; border-radius:999px; color:#fff; background:var(--suave); }
-.pt.T1 { background:#F7A928; } .pt.T2 { background:#EE4D2D; } .pt.T3 { background:#9B1C0E; }
+.pt.T1 { background:#F7A928; } .pt.T2 { background:#EE4D2D; } .pt.T3 { background:#9B1C0E; } .pt.Outros { background:#8A93A3; }
 .pt b { font-family:var(--num); }
 .hc { display:flex; align-items:center; gap:18px; }
 .hc-leg { flex:1; display:grid; grid-template-columns:1fr 1fr; gap:6px 14px; }
@@ -288,7 +288,7 @@ var MOTIVOS = ['SPILLED CONTENTS', 'WRONG ITEM', 'ITEM MISSING', 'DAMAGED OTHERS
 var LCS = ['LC0', 'LC1', 'LC2', 'LC3', 'LC4', 'LC5'];
 var LC_NOME = { LC0: 'LC0', LC1: 'LC1', LC2: 'LC2', LC3: 'LC3', LC4: 'LC4', LC5: 'Veterano' };
 var LC_COR = { LC0: '#FFD3C4', LC1: '#FDB59C', LC2: '#F98F6B', LC3: '#F26B3A', LC4: '#E04A23', LC5: '#1B2433' };
-var D = null, est = { sem: '', dia: '', primeira: true, tv: false, cubT: '' }, hcFeito = false;
+var D = null, est = { sem: '', dia: '', primeira: true, tv: false, cubT: '', retT: '' }, hcFeito = false;
 
 function $(id) { return document.getElementById(id); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -620,7 +620,21 @@ function desenhar() {
     return '<div class="card rcard' + (bk ? ' bkc' : '') + '"><div class="ch"><h3>' + x[1] + ' de Returns</h3><span class="chs">' + x[2] + (man(S, 'ret_' + x[0]) ? ' · editado' : ((kv(S)._pl || {})['ret_' + x[0]] ? ' · da planilha' : '')) + '</span></div><div class="destaque peq"><b class="cnt" data-v="' + (v == null ? '' : v) + '">' + n0(v) + '</b><div class="cmp"><span>' + (bk ? 'média ' + sem.rot + ' <b>' + n0(media(vs)) + '</b>' : sem.rot + ' até ' + DS[iA] + ' <b>' + n0(somaV(ateDia(vs, iA))) + '</b> ' + delta(somaV(ateDia(vs, iA)), somaV(ateDia(va, iA)))) + '</span></div></div>' +
       grafLinha(dias, [{ nome: semAnt.rot, vals: va, cor: COR.cinza, trac: 1 }, { nome: sem.rot, vals: vs, cor: bk ? COR.navy : COR.lar, area: !bk }], { W: 420, h: 210 }) + '</div>';
   }).join('') + '</div>' + (kv(S).ret_obs ? '<div class="card nota-card" style="margin-top:14px">' + esc(kv(S).ret_obs) + '</div>' : '');
-  h += secao('sec-ret', '05', 'Returns', 'Processamento, putaway e backlog de devoluções', c);
+  // Returns por turno e pessoa (QC concluído no WMS; turno da lista de HC)
+  var RT = ['T1', 'T2', 'T3', 'Outros'], RCOR = { T1: COR.T1, T2: COR.T2, T3: COR.T3, Outros: COR.cinza };
+  var retTurno = function (d) { var p = kv(d).ret_pes; if (!p || typeof p !== 'object') return null; var o = { T1: 0, T2: 0, T3: 0, Outros: 0, tot: 0 }; Object.keys(p).forEach(function (lg) { var t = o[p[lg][0]] != null ? p[lg][0] : 'Outros'; o[t] += p[lg][1] || 0; o.tot += p[lg][1] || 0; }); return o; };
+  var rtS = retTurno(S), rPesDia = kv(S).ret_pes || {}, rPesSem = {};
+  dias.forEach(function (d) { var p = kv(d).ret_pes || {}; Object.keys(p).forEach(function (lg) { rPesSem[lg] = (rPesSem[lg] || 0) + (p[lg][1] || 0); }); });
+  var temOutros = dias.some(function (d) { var x = retTurno(d); return x && x.Outros > 0; }), RTv = temOutros ? RT : RT.slice(0, 3);
+  c += '<div class="g-side" style="margin-top:14px"><div class="card"><div class="ch"><h3>Returns processados por dia e turno</h3><div class="leg">' + RTv.map(function (t) { return '<i style="background:' + RCOR[t] + '"></i>' + t; }).join('') + '</div></div>' +
+    grafPilha(dias, RTv.map(function (t) { return { nome: t, vals: dias.map(function (d) { var x = retTurno(d); return x ? x[t] : null; }), cor: RCOR[t] }; })) + '</div>';
+  c += '<div class="card lateral"><div class="ch"><h3>' + DS[dt(S).getDay()] + ', ' + ddmm(S) + '</h3><span class="chs">clique no turno</span></div>' + (rtS ? RTv.map(function (t) {
+    var ab = est.retT === t, quem = Object.keys(rPesDia).filter(function (lg) { var tt = rPesDia[lg][0]; return (t === 'Outros' ? RT.indexOf(tt) < 0 || tt === 'Outros' : tt === t) && rPesDia[lg][1] > 0; }).sort(function (a, b) { return rPesDia[b][1] - rPesDia[a][1]; });
+    var r = '<div class="lt clic' + (ab ? ' ab' : '') + '" data-rett="' + t + '"><span class="pt ' + t + '">' + t + ' <i class="seta">' + (ab ? '▾' : '▸') + '</i></span><b class="cnt" data-v="' + rtS[t] + '">' + n0(rtS[t]) + '</b></div>';
+    if (ab) r += '<div class="quem">' + (quem.length ? '<div class="qh"><span>Pessoa</span><span>dia</span><span>' + sem.rot + '</span></div>' + quem.map(function (lg) { return '<div class="qp"><span>' + esc(lg) + '</span><b>' + rPesDia[lg][1] + '</b><em>' + (rPesSem[lg] || 0) + '</em></div>'; }).join('') : '<div class="vazio">Ninguém do ' + t + ' fez Returns nesse dia.</div>') + '</div>';
+    return r;
+  }).join('') + '<div class="lt tot"><span>Total processado</span><b class="cnt" data-v="' + rtS.tot + '">' + n0(rtS.tot) + '</b></div>' : '<div class="vazio" style="padding:14px 0">Ainda sem os dados por pessoa desse dia. Eles chegam pelo painel Qualidade Sup (a cada 1 hora, ou no botão “Atualizar Análise”).</div>') + '</div></div>';
+  h += secao('sec-ret', '05', 'Returns', 'Processamento, putaway e backlog de devoluções · por turno e pessoa', c);
 
   // ---------- 6. OBS ----------
   var obs = kv(S).obs;
@@ -652,6 +666,7 @@ function ligar(lista) {
   $('dProx').onclick = function () { irDia(soma(est.dia, 1)); };
   [].forEach.call(document.querySelectorAll('[data-dia]'), function (b) { b.addEventListener('click', function () { irDia(b.getAttribute('data-dia')); }); });
   [].forEach.call(document.querySelectorAll('[data-ir]'), function (b) { b.addEventListener('click', function () { var el = $(b.getAttribute('data-ir')); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }); });
+  [].forEach.call(document.querySelectorAll('[data-rett]'), function (b) { b.onclick = function () { var t = b.getAttribute('data-rett'); est.retT = est.retT === t ? '' : t; desenhar(); }; });
   [].forEach.call(document.querySelectorAll('[data-cubt]'), function (b) { b.onclick = function () { var t = b.getAttribute('data-cubt'); est.cubT = est.cubT === t ? '' : t; desenhar(); }; });
   $('bEdit').onclick = editar; $('bImg').onclick = gerarImagem; $('bTv').onclick = modoTv; $('bAtu').onclick = carregar;
 }

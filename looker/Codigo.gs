@@ -19,7 +19,7 @@ function doPost(e) {
     if (d.acao === 'alim_analise') return saida(anAlimentar(d.itens || []));
     var chave = PropertiesService.getScriptProperties().getProperty('CHAVE');
     if (!chave || d.token !== chave) return saida({ ok: false, erro: 'chave inválida' });
-    if (d.acao === 'base_analise') { PropertiesService.getScriptProperties().setProperty('AN_ALIM_EM', String(Date.now())); return saida({ ok: true, gravados: anGravar(d.itens || [], 'painel') }); }
+    if (d.acao === 'base_analise') { PropertiesService.getScriptProperties().setProperty('AN_ALIM_EM', String(Date.now())); return saida({ ok: true, gravados: anGravar(anRetPes(d.itens || []), 'painel') }); }
     if (d.acao !== 'base_idle') return saida({ ok: false, erro: 'ação desconhecida' });
     var ss = SpreadsheetApp.getActive(), total = {};
     ORDEM.forEach(function (nome) {
@@ -226,6 +226,21 @@ function anAlimentar(itens) {
   if (!ok.length) return { ok: false, erro: 'nada válido' };
   PropertiesService.getScriptProperties().setProperty('AN_ALIM_EM', String(Date.now()));
   return { ok: true, gravados: anGravar(ok, 'extensao') };
+}
+
+// Returns por pessoa: o painel manda {login: n}; aqui vira {login: [turno, n]} pelo turno da lista de HC (fora do time = "Outros")
+function anRetPes(itens) {
+  var timeQ = null;
+  return itens.map(function (it) {
+    if (!it || it[1] !== 'ret_pes' || !it[2] || typeof it[2] !== 'object') return it;
+    if (!timeQ) {
+      timeQ = JSON.parse(PropertiesService.getScriptProperties().getProperty('AN_TIME') || '{}');
+      Object.keys(HC_EXCECOES).forEach(function (lg) { if (HC_EXCECOES[lg].s === 'QUALIDADE' && !timeQ[lg]) timeQ[lg] = anTurno(HC_EXCECOES[lg].t) || 'T2'; });
+    }
+    var o = {};
+    Object.keys(it[2]).forEach(function (lg) { var n = Number(it[2][lg]) || 0, k = String(lg).toLowerCase().split('@')[0]; if (n > 0) o[k] = [timeQ[k] || 'Outros', n]; });
+    return [it[0], 'ret_pes', o];
+  });
 }
 
 function anIso(v) {

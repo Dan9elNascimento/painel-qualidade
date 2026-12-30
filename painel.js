@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '2.2.0';
+  var VERSAO = '2.3.0';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   // Dois modos no mesmo código: operação (extensão "Painel Qualidade") e gestão (extensão "Qualidade Sup", carrega com ?modo=sup)
   var SCR = document.currentScript, SUP = /[?&]modo=sup\b/.test((SCR && SCR.src) || '') || window.__painelForcarSup === true;
@@ -3367,7 +3367,7 @@
     if (!m[3] && d > hoje) d.setFullYear(a - 1);
     return isoDia(d);
   }
-  async function anColetar(aviso, nDias) {
+  async function anColetar(aviso, nDias, comPessoas) {
     nDias = nDias || 7;
     var hoje = new Date(), hj = isoDia(hoje), itens = [], erros = [];
     // 1a) Cubiscan · backlog: só o "com estoque · acionável" (SKU único com estoque = Sim), igual ao card do site
@@ -3387,21 +3387,22 @@
       var d0 = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - i), de = Math.floor(d0.getTime() / 1000), ate = de + 86399;
       aviso('Returns processados: ' + isoDia(d0).split('-').reverse().slice(0, 2).join('/') + '…', 55 + i * 5);
       try {
-        var pag = 1, total = 1, vistos = 0, ok = 0;
+        var pag = 1, total = 1, vistos = 0, ok = 0, pes = {};
         while (vistos < total && pag <= 60) {
           var r = await retGet(RT + 'taskcenter/qctask/search_qc_task?ctime_from=' + de + '&ctime_to=' + ate + '&pageno=' + pag + '&count=200&task_type=2');
           var l = r.list || []; total = r.total || 0; vistos += l.length;
-          l.forEach(function (x) { if (x.task_status === 80) ok++; });
+          l.forEach(function (x) { if (x.task_status === 80) { ok++; var lg = retLg(x.operator || x.created_by); if (lg) pes[lg] = (pes[lg] || 0) + 1; } });
           if (!l.length) break; pag++;
         }
         itens.push([isoDia(d0), 'ret_proc', ok]);
+        if (comPessoas) itens.push([isoDia(d0), 'ret_pes', pes]);    // só no envio com a chave da planilha (Sup)
       } catch (e) { if (/Sessão/.test(e.message)) throw e; erros.push('WMS Returns: ' + e.message); break; }
     }
     return { itens: itens, erros: erros };
   }
   async function anEnviar(aviso) {
     if (!cfg.lkUrl || !cfg.lkTok) throw new Error('Configure o link e a chave da planilha no item “Base do dash”.');
-    var R = await anColetar(aviso);
+    var R = await anColetar(aviso, 7, true);
     if (!R.itens.length) throw new Error(R.erros.join(' · ') || 'nada para mandar');
     aviso('Mandando pra planilha…', 95);
     var r = await ponte('planilha', { url: cfg.lkUrl, corpo: JSON.stringify({ token: cfg.lkTok, acao: 'base_analise', itens: R.itens }) }), j = null;
@@ -3423,9 +3424,10 @@
   async function anAlimentar() {
     var q = await anPost({ acao: 'alim_quando' });
     if (q.em && Date.now() - q.em < 55 * 60000) return null;            // alguém do time já atualizou
-    var R = await anColetar(function () {}, 2);
+    var chave = !!(SUP && cfg.lkTok);                                   // com a chave (Sup) também vai quem fez; sem ela, só os totais
+    var R = await anColetar(function () {}, 2, chave);
     if (!R.itens.length) throw new Error(R.erros.join(' · ') || 'nada para mandar');
-    var j = await anPost({ acao: 'alim_analise', itens: R.itens });
+    var j = await anPost(chave ? { token: cfg.lkTok, acao: 'base_analise', itens: R.itens } : { acao: 'alim_analise', itens: R.itens });
     return { n: j.gravados || 0, erros: R.erros };
   }
   setTimeout(function () {
