@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '2.1.1';
+  var VERSAO = '2.1.2';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   // Dois modos no mesmo código: operação (extensão "Painel Qualidade") e gestão (extensão "Qualidade Sup", carrega com ?modo=sup)
   var SCR = document.currentScript, SUP = /[?&]modo=sup\b/.test((SCR && SCR.src) || '') || window.__painelForcarSup === true;
@@ -911,7 +911,7 @@
           '<div class="dica" id="rmQuem" style="font-size:13px"></div>' +
           '<div class="prog" id="rmProg" style="margin-top:10px"><div class="barra" style="background:#f1f2f4"><i id="rmBarra" style="background:#EE4D2D"></i></div><div class="st" id="rmSt" style="color:#374151"></div></div>' +
           '<div id="rmRes" style="display:none;margin-top:14px">' +
-            '<div class="kpis"><div class="k"><b id="rmK1">—</b><span>Avaliações (QC)</span></div><div class="k"><b id="rmK2">—</b><span>Linhas (SKU × decisão)</span></div><div class="k"><b id="rmK3">—</b><span>% Retorno ao estoque</span></div><div class="k d"><b id="rmK4">—</b><span>Salvados / Descarte</span></div></div>' +
+            '<div class="kpis"><div class="k"><b id="rmK1">—</b><span>Avaliações (QC)</span></div><div class="k"><b id="rmK2">—</b><span>Linhas (SKU × decisão)</span></div><div class="k"><b id="rmK3">—</b><span id="rmK3l">Voltou pro estoque</span></div><div class="k d"><b id="rmK4">—</b><span>Salvados / Descarte</span></div></div>' +
             '<h4 style="margin-top:14px">Por hora</h4><div class="tbw" id="rmHora"></div>' +
             '<h4 style="margin-top:14px">📋 Colar na planilha</h4>' +
             '<div class="prl"><button class="imp" id="rmCopNovas" style="flex:0 0 auto;width:auto;padding:10px 20px">📋 Copiar só as novas</button><button class="btn" id="rmCopTudo">📋 Copiar tudo</button><label class="ck"><input type="checkbox" id="rmCab"> com cabeçalho</label></div>' +
@@ -1870,12 +1870,14 @@
     var r = rmR; if (!r) return;
     $('rmRes').style.display = 'block';
     var t = { ret: 0, sd: 0 }, porH = {};
-    r.linhas.forEach(function (l) { if (l.cond === 'Retorno ao estoque') t.ret++; if (/Salvados|Descarte|Liquidate/.test(l.cond)) t.sd++; var h = l.hora.slice(11); porH[h] = porH[h] || { qc: {}, n: 0 }; porH[h].qc[l.qc] = 1; porH[h].n++; });
-    $('rmK1').textContent = fmt(r.tasks); $('rmK2').textContent = fmt(r.linhas.length); $('rmK3').textContent = pctTxt(t.ret, r.linhas.length); $('rmK4').textContent = fmt(t.sd);
+    t.pc = 0;
+    r.linhas.forEach(function (l) { var h = l.hora.slice(11); porH[h] = porH[h] || { qc: {}, n: 0, ret: 0, pc: 0 }; if (l.cond === 'Retorno ao estoque') { var q = Number(l.qtd) || 0; t.ret++; t.pc += q; porH[h].ret++; porH[h].pc += q; } if (/Salvados|Descarte|Liquidate/.test(l.cond)) t.sd++; porH[h].qc[l.qc] = 1; porH[h].n++; });
+    $('rmK1').textContent = fmt(r.tasks); $('rmK2').textContent = fmt(r.linhas.length); $('rmK3').textContent = fmt(t.pc) + (t.pc === 1 ? ' peça' : ' peças'); $('rmK3l').textContent = 'Voltou pro estoque · ' + fmt(t.ret) + ' linhas · ' + pctTxt(t.ret, r.linhas.length); $('rmK4').textContent = fmt(t.sd);
     var hs = Object.keys(porH).sort();
     $('rmHora').innerHTML = hs.length ? '<table class="tb"><tr><th>Hora</th>' + hs.map(function (h) { return '<th>' + h + 'h</th>'; }).join('') + '<th>Total</th></tr>' +
       '<tr><td><b>Avaliações</b></td>' + hs.map(function (h) { return '<td class="n">' + Object.keys(porH[h].qc).length + '</td>'; }).join('') + '<td class="n"><b>' + fmt(r.tasks) + '</b></td></tr>' +
-      '<tr><td>Linhas</td>' + hs.map(function (h) { return '<td class="n">' + porH[h].n + '</td>'; }).join('') + '<td class="n"><b>' + fmt(r.linhas.length) + '</b></td></tr></table>' : '<div class="dica">Nenhuma avaliação concluída nesse dia.</div>';
+      '<tr><td>Linhas</td>' + hs.map(function (h) { return '<td class="n">' + porH[h].n + '</td>'; }).join('') + '<td class="n"><b>' + fmt(r.linhas.length) + '</b></td></tr>' +
+      '<tr><td>Voltou pro estoque (peças)</td>' + hs.map(function (h) { return '<td class="n">' + porH[h].pc + '</td>'; }).join('') + '<td class="n"><b>' + fmt(t.pc) + '</b></td></tr></table>' : '<div class="dica">Nenhuma avaliação concluída nesse dia.</div>';
     var c = retColadas(), novas = r.linhas.filter(function (l) { return !c[retChave(l)]; }).length;
     $('rmCopNovas').textContent = '📋 Copiar só as novas (' + fmt(novas) + ')';
     $('rmPrev').innerHTML = r.linhas.length ? '<table class="tb"><tr><th></th><th>DATA</th><th>BR</th><th>SKU</th><th>QTD</th><th>CONDIÇÃO</th></tr>' + r.linhas.slice().reverse().slice(0, 80).map(function (l) {
