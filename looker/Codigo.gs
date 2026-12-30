@@ -222,7 +222,7 @@ function anColetarRR() {
   var g = ob.getRange('M4:AA15').getDisplayValues(), itens = [];
   // colunas U..AA (índice 8..14) = dias; Q..T (4..7) = semanas
   var motivos = {};
-  for (var l = 6; l < g.length; l++) if (/RETURN_REASON_/.test(g[l][0])) motivos[l] = g[l][0].replace('RETURN_REASON_', '').replace(/_/g, ' ');
+  for (var l = 5; l < g.length; l++) if (/RETURN_REASON_/.test(g[l][0])) motivos[l] = g[l][0].replace('RETURN_REASON_', '').replace(/_/g, ' ');
   function bloco(j) {
     var o = { ord: anNum(g[2][j]), rr: anNum(g[3][j]), rate: anNum(g[4][j]), mot: {} };
     Object.keys(motivos).forEach(function (l) { var v = anNum(g[l][j]); if (v != null && o.rate) o.mot[motivos[l]] = v / o.rate; });
@@ -319,9 +319,9 @@ function analiseDados() {
   if (!podeVer()) throw new Error('sem acesso');
   var pr = PropertiesService.getScriptProperties(), erros = {};
   // RR: no máximo a cada 30 min relê as planilhas de origem
-  var rrEm = Number(pr.getProperty('AN_RR_EM') || 0);
+  var rrEm = Number(pr.getProperty('AN_RR_EM2') || 0);
   if (Date.now() - rrEm > 30 * 60000) {
-    try { anGravar(anColetarRR(), 'auto'); pr.setProperty('AN_RR_EM', String(Date.now())); } catch (e) { erros.rr = String(e.message || e); }
+    try { anGravar(anColetarRR(), 'auto'); pr.setProperty('AN_RR_EM2', String(Date.now())); } catch (e) { erros.rr = String(e.message || e); }
   }
   var ot = {};
   try { ot = anOnbTrein(); } catch (e) { erros.onb = String(e.message || e); }
