@@ -16,6 +16,7 @@ function doPost(e) {
     var d = JSON.parse(e.postData.contents);
     var chave = PropertiesService.getScriptProperties().getProperty('CHAVE');
     if (!chave || d.token !== chave) return saida({ ok: false, erro: 'chave inválida' });
+    if (d.acao === 'base_analise') return saida({ ok: true, gravados: anGravar(d.itens || [], 'painel') });
     if (d.acao !== 'base_idle') return saida({ ok: false, erro: 'ação desconhecida' });
     var ss = SpreadsheetApp.getActive(), total = {};
     ORDEM.forEach(function (nome) {
@@ -35,6 +36,7 @@ function doPost(e) {
 function doGet(e) {
   if (e && e.parameter && e.parameter.ping) return saida({ ok: true, app: 'base-idle-qualidade' });
   if (!podeVer()) return HtmlService.createHtmlOutput('<p style="font-family:sans-serif;padding:40px">Você não tem acesso a este painel. Fale com o Daniel.</p>');
+  if (e && e.parameter && e.parameter.p === 'analise') return HtmlService.createTemplateFromFile('Analise').evaluate().setTitle('Análise da Qualidade · BRFPE1').addMetaTag('viewport', 'width=device-width, initial-scale=1');
   return HtmlService.createTemplateFromFile('Painel').evaluate().setTitle('Idle da Qualidade · BRFPE1').addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
@@ -155,3 +157,207 @@ function texto(v) {
 }
 
 function saida(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+
+// ======================================================================
+// ANÁLISE DA QUALIDADE (página ?p=analise) — apresentação diária da supervisora
+// Fontes (só leitura): RRs Cliente (OB_ALL + RR_BASE), Onboarding PE (Onboarding - Dados,
+// HORAS EM TREINAMENTO) e LISTA DE HC (LC). Cubagem e Returns chegam do painel Sup (doPost
+// 'base_analise'). Tudo fica guardado na aba "Analise" (data · campo · valor) pra ter histórico.
+// Os IDs reais ficam só no editor do Apps Script.
+// ======================================================================
+var AN_RR_ID = '__RR_ID__', AN_ONB_ID = '__ONB_ID__';
+var AN_CARGOS = ['AUXILIAR DE LOGISTICA I', 'REPRESENTANTE I', 'REPRESENTANTE II', 'FACILITADOR I', 'FACILITADOR II', 'OPERADOR DE EMPILHADEIRA', 'OPERADOR DE SELECIONADORA'];
+var AN_STATUS = ['ATIVO', 'FERIAS', 'FÉRIAS', 'AFASTADO'];
+var AN_CAB = ['Data', 'Campo', 'Valor', 'Fonte', 'Atualizado em'];
+
+function anAba() {
+  var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName('Analise');
+  if (!sh) {
+    sh = ss.insertSheet('Analise');
+    sh.getRange(1, 1, 1, AN_CAB.length).setValues([AN_CAB]).setFontWeight('bold').setBackground('#EE4D2D').setFontColor('#FFFFFF');
+    sh.setFrozenRows(1);
+    sh.getRange('A:C').setNumberFormat('@');
+  }
+  return sh;
+}
+
+// grava [[data, campo, valor]]; o que a supervisora editou na mão (fonte "manual") não é sobrescrito pelo automático
+function anGravar(itens, fonte) {
+  if (!itens || !itens.length) return 0;
+  var sh = anAba(), ult = sh.getLastRow(), velhas = ult > 1 ? sh.getRange(2, 1, ult - 1, 5).getDisplayValues() : [];
+  var idx = {}, agora = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
+  velhas.forEach(function (r, i) { idx[r[0] + '|' + r[1]] = i; });
+  var novas = [], mudou = false;
+  itens.forEach(function (it) {
+    var k = it[0] + '|' + it[1], v = typeof it[2] === 'string' ? it[2] : JSON.stringify(it[2]);
+    if (idx[k] != null) {
+      var r = velhas[idx[k]];
+      if (r[3] === 'manual' && fonte !== 'manual') return;
+      if (r[2] === v && r[3] === fonte) return;
+      velhas[idx[k]] = [it[0], it[1], v, fonte, agora]; mudou = true;
+    } else { idx[k] = velhas.length; velhas.push([it[0], it[1], v, fonte, agora]); novas.push(1); mudou = true; }
+  });
+  if (!mudou) return 0;
+  velhas = velhas.filter(function (r) { return r[2] !== '__apagar__'; });
+  velhas.sort(function (a, b) { return a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : (a[1] < b[1] ? -1 : 1); });
+  sh.getRange(2, 1, Math.max(ult - 1, 1), 5).clearContent();
+  if (velhas.length) sh.getRange(2, 1, velhas.length, 5).setValues(velhas);
+  CacheService.getScriptCache().remove('an_kv');
+  return itens.length;
+}
+
+function anIso(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  var s = String(v || '').trim(), m;
+  if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})/))) return m[1] + '-' + m[2] + '-' + m[3];
+  if ((m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/))) return m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+  return '';
+}
+function anTurno(t) { var m = String(t || '').match(/([123])/); return m ? 'T' + m[1] : ''; }
+function anNum(s) { var n = Number(String(s).replace(/[%\s]/g, '').replace(/,/g, '')); return isNaN(n) ? null : n; }
+
+// lê o que mudou nas planilhas de origem e guarda (RR dos últimos 7 dias + semanas, SKUs ofensores)
+function anColetarRR() {
+  var ss = SpreadsheetApp.openById(AN_RR_ID), ob = ss.getSheetByName('OB_ALL');
+  var g = ob.getRange('M4:AA15').getDisplayValues(), itens = [];
+  // colunas U..AA (índice 8..14) = dias; Q..T (4..7) = semanas
+  var motivos = {};
+  for (var l = 6; l < g.length; l++) if (/RETURN_REASON_/.test(g[l][0])) motivos[l] = g[l][0].replace('RETURN_REASON_', '').replace(/_/g, ' ');
+  function bloco(j) {
+    var o = { ord: anNum(g[2][j]), rr: anNum(g[3][j]), rate: anNum(g[4][j]), mot: {} };
+    Object.keys(motivos).forEach(function (l) { var v = anNum(g[l][j]); if (v != null && o.rate) o.mot[motivos[l]] = v / o.rate; });
+    return o;
+  }
+  for (var j = 8; j <= 14; j++) { var d = anIso(g[1][j]); if (d && anNum(g[2][j])) itens.push([d, 'rr', bloco(j)]); }
+  for (var k = 4; k <= 7; k++) { var w = anIso(g[1][k]); if (w && anNum(g[2][k])) itens.push([w, 'rr_sem', bloco(k)]); }
+  // SKUs ofensores por dia (RR_BASE, últimas linhas)
+  var base = ss.getSheetByName('RR_BASE'), ult = base.getLastRow(), n = Math.min(9000, ult - 2);
+  if (n > 0) {
+    var v = base.getRange(ult - n + 1, 1, n, 10).getValues(), dias = {}, lim = itens.map(function (x) { return x[0]; });
+    v.forEach(function (r) {
+      var d = anIso(r[0]); if (!d || String(r[1]) !== 'BRFPE1') return;
+      var o = dias[d] = dias[d] || { t: 0, sku: {} };
+      o.t++; var s = String(r[8]); var x = o.sku[s] = o.sku[s] || { s: s, n: String(r[9]).slice(0, 90), l: String(r[7]).slice(0, 40), q: 0, m: {} };
+      x.q++; var mo = String(r[2]).replace('RETURN_REASON_', '').replace(/_/g, ' '); x.m[mo] = (x.m[mo] || 0) + 1;
+    });
+    Object.keys(dias).forEach(function (d) {
+      if (lim.indexOf(d) < 0 && d < lim.sort()[0]) return;
+      var top = Object.keys(dias[d].sku).map(function (k) { return dias[d].sku[k]; }).sort(function (a, b) { return b.q - a.q; }).slice(0, 5)
+        .map(function (x) { var mm = Object.keys(x.m).sort(function (a, b) { return x.m[b] - x.m[a]; })[0]; return { s: x.s, n: x.n, l: x.l, q: x.q, m: mm }; });
+      itens.push([d, 'rr_skus', { total: dias[d].t, top: top }]);
+    });
+  }
+  return itens;
+}
+
+// onboarding e treinamento: contados direto da planilha (todo o histórico)
+function anOnbTrein() {
+  var c = CacheService.getScriptCache(), x = c.get('an_onb');
+  if (x) return JSON.parse(x);
+  var ss = SpreadsheetApp.openById(AN_ONB_ID), onb = {}, tre = {};
+  var sh = ss.getSheetByName('Onboarding - Dados'), n = sh.getLastRow() - 1;
+  if (n > 0) {
+    var cab = sh.getRange(1, 1, 1, sh.getLastColumn()).getDisplayValues()[0];
+    var cT = cab.indexOf('Turno'), cD = cab.indexOf('Data de Admissão'), cP = cab.indexOf('PRESENÇA ONBOARDING');
+    var tt = sh.getRange(2, cT + 1, n, 1).getDisplayValues(), dd = sh.getRange(2, cD + 1, n, 1).getDisplayValues(), pp = cP >= 0 ? sh.getRange(2, cP + 1, n, 1).getDisplayValues() : null;
+    for (var i = 0; i < n; i++) {
+      var d = anIso(dd[i][0]); if (!d) continue;
+      if (pp && /ausente/i.test(pp[i][0])) continue;
+      var o = onb[d] = onb[d] || { T1: 0, T2: 0, T3: 0, tot: 0 }, t = anTurno(tt[i][0]); if (t) o[t]++; o.tot++;
+    }
+  }
+  var st = ss.getSheetByName('HORAS EM TREINAMENTO'), m = st.getLastRow() - 1;
+  if (m > 0) {
+    var v = st.getRange(2, 2, m, 9).getDisplayValues(); // B..J: data, staff, nome, wms, setor, sub, líder, turno, tipo
+    v.forEach(function (r) {
+      var d = anIso(r[0]); if (!d || !r[1]) return;
+      var o = tre[d] = tre[d] || { T1: 0, T2: 0, T3: 0, tot: 0, tipos: {} }, t = anTurno(r[7]); if (t) o[t]++; o.tot++;
+      var tp = String(r[8] || 'Outro').trim(); o.tipos[tp] = (o.tipos[tp] || 0) + 1;
+    });
+  }
+  var res = { onb: onb, tre: tre };
+  try { c.put('an_onb', JSON.stringify(res), 600); } catch (e) {}
+  return res;
+}
+
+// HC por Learning Curve (LISTA DE HC) — lento, roda em segundo plano
+function anColetarHc() {
+  var ss = SpreadsheetApp.openById(HC_ID), sh = null;
+  ss.getSheets().forEach(function (x) { if (x.getSheetId() === HC_GID) sh = x; });
+  if (!sh) sh = ss.getSheetByName('LISTA');
+  var nc = sh.getLastColumn(), nl = sh.getLastRow(), topo = sh.getRange(1, 1, 4, nc).getDisplayValues(), lin = 0, cab = null;
+  for (var i = 0; i < topo.length; i++) if (topo[i].indexOf('Cargo') >= 0 && topo[i].indexOf('LC') >= 0) { lin = i + 1; cab = topo[i]; break; }
+  if (!cab) throw new Error('colunas Cargo/LC não encontradas na LISTA');
+  function col(nome) { var j = cab.indexOf(nome); return j < 0 ? null : sh.getRange(lin + 1, j + 1, nl - lin, 1).getDisplayValues(); }
+  var cargo = col('Cargo'), status = col('Status'), lc = col('LC'), turno = col('Turno');
+  var o = { LC0: 0, LC1: 0, LC2: 0, LC3: 0, LC4: 0, LC5: 0, tot: 0, turno: {} };
+  for (var k = 0; k < cargo.length; k++) {
+    if (AN_CARGOS.indexOf(String(cargo[k][0]).trim().toUpperCase()) < 0) continue;
+    if (AN_STATUS.indexOf(String(status[k][0]).trim().toUpperCase()) < 0) continue;
+    var l = String(lc[k][0]).trim().toUpperCase(); if (!/^LC[0-5]$/.test(l)) l = 'LC5';
+    o[l]++; o.tot++;
+    var t = anTurno(turno[k][0]) || 'Outro', ot = o.turno[t] = o.turno[t] || { LC0: 0, LC1: 0, LC2: 0, LC3: 0, LC4: 0, LC5: 0, tot: 0 }; ot[l]++; ot.tot++;
+  }
+  return o;
+}
+
+function anKv() {
+  var c = CacheService.getScriptCache(), x = c.get('an_kv');
+  if (x) return JSON.parse(x);
+  var sh = anAba(), ult = sh.getLastRow(), kv = {};
+  if (ult > 1) sh.getRange(2, 1, ult - 1, 5).getDisplayValues().forEach(function (r) {
+    if (!r[0]) return; var o = kv[r[0]] = kv[r[0]] || {};
+    try { o[r[1]] = /^[\[{]/.test(r[2]) ? JSON.parse(r[2]) : (r[2] === '' ? '' : isNaN(Number(r[2])) ? r[2] : Number(r[2])); } catch (e) { o[r[1]] = r[2]; }
+    if (r[3] === 'manual') (o._man = o._man || {})[r[1]] = 1;
+  });
+  try { c.put('an_kv', JSON.stringify(kv), 300); } catch (e) {}
+  return kv;
+}
+
+// chamado pela página
+function analiseDados() {
+  if (!podeVer()) throw new Error('sem acesso');
+  var pr = PropertiesService.getScriptProperties(), erros = {};
+  // RR: no máximo a cada 30 min relê as planilhas de origem
+  var rrEm = Number(pr.getProperty('AN_RR_EM') || 0);
+  if (Date.now() - rrEm > 30 * 60000) {
+    try { anGravar(anColetarRR(), 'auto'); pr.setProperty('AN_RR_EM', String(Date.now())); } catch (e) { erros.rr = String(e.message || e); }
+  }
+  var ot = {};
+  try { ot = anOnbTrein(); } catch (e) { erros.onb = String(e.message || e); }
+  return { kv: anKv(), onb: ot.onb || {}, tre: ot.tre || {}, hcEm: Number(pr.getProperty('AN_HC_EM') || 0), erros: erros, em: new Date().toISOString(), hoje: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd') };
+}
+
+// a página chama em segundo plano quando o HC por LC tem mais de 6h
+function analiseHc() {
+  if (!podeVer()) throw new Error('sem acesso');
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(1000)) return null;
+  try {
+    var o = anColetarHc(), hoje = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+    anGravar([[hoje, 'hc_lc', o]], 'auto');
+    PropertiesService.getScriptProperties().setProperty('AN_HC_EM', String(Date.now()));
+    return { data: hoje, hc: o };
+  } finally { lock.releaseLock(); }
+}
+
+// botão "Editar" da página: valor vazio devolve o campo pro automático
+var AN_EDITAVEIS = ['cub_T1', 'cub_T2', 'cub_T3', 'cub_back', 'ret_proc', 'ret_put', 'ret_back', 'obs', 'onb_man', 'tre_man'];
+function analiseSalvar(data, campos) {
+  if (!podeVer()) throw new Error('sem acesso');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(data))) throw new Error('data inválida');
+  var sh = anAba(), ult = sh.getLastRow(), velhas = ult > 1 ? sh.getRange(2, 1, ult - 1, 5).getDisplayValues() : [], itens = [];
+  Object.keys(campos || {}).forEach(function (k) {
+    if (AN_EDITAVEIS.indexOf(k) < 0) return;
+    var v = String(campos[k] == null ? '' : campos[k]).slice(0, 2000);
+    if (v === '') { // volta pro automático: tira a marca de manual
+      velhas.forEach(function (r) { if (r[0] === data && r[1] === k && r[3] === 'manual') r[3] = 'auto (editado antes)'; });
+      return;
+    }
+    itens.push([data, k, v]);
+  });
+  if (velhas.length) sh.getRange(2, 1, velhas.length, 5).setValues(velhas);
+  anGravar(itens, 'manual');
+  CacheService.getScriptCache().remove('an_kv');
+  return anKv()[data] || {};
+}

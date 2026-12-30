@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '2.0.0';
+  var VERSAO = '2.1.0';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   // Dois modos no mesmo código: operação (extensão "Painel Qualidade") e gestão (extensão "Qualidade Sup", carrega com ?modo=sup)
   var SCR = document.currentScript, SUP = /[?&]modo=sup\b/.test((SCR && SCR.src) || '') || window.__painelForcarSup === true;
@@ -958,8 +958,8 @@
           '<div class="dica" id="isSt">Domingo a sábado (W52 = 20/12 a 26/12). Por pessoa: tempo e % de idle, comparação com a semana anterior, eventos longos, maior idle e de qual atividade caiu em idle. Os dias já fechados ficam guardados, então da segunda vez é rápido. <b>Só Returns</b>: conta cada pessoa só nos dias em que ela fez atividade de Returns, ou seja, qualquer atividade que começa com <b>RI</b>, com a mesma meta de 92%.</div>' +
           '<h4><span class="n">8</span>📊 Base do Looker Studio (Geral e Returns)</h4>' +
           '<div class="prl"><input id="lkUrl" placeholder="Link do app da planilha (https://script.google.com/…/exec)" style="flex:1;min-width:260px"><input id="lkTok" type="password" placeholder="Chave da planilha" style="width:170px"></div>' +
-          '<div class="prl"><input id="lkDash" placeholder="Link do dashboard (página do idle)" style="flex:1;min-width:260px"><button class="btn" id="lkAbrir">🔗 Abrir dashboard</button></div>' +
-          '<div class="prl"><button class="btn l" id="lkEnviar">⬆️ Atualizar agora (últimas 4 semanas)</button><label class="ck"><input type="checkbox" id="lkAuto"> Atualizar sozinho a cada 1 hora</label></div>' +
+          '<div class="prl"><input id="lkDash" placeholder="Link do dashboard (página do idle)" style="flex:1;min-width:260px"><button class="btn" id="lkAbrir">🔗 Abrir dashboard</button><button class="btn" id="anAbrir">📊 Abrir Análise da Qualidade</button></div>' +
+          '<div class="prl"><button class="btn l" id="lkEnviar">⬆️ Atualizar agora (últimas 4 semanas)</button><button class="btn" id="anEnviarB">📊 Atualizar Análise (cubagem e Returns)</button><label class="ck"><input type="checkbox" id="lkAuto"> Atualizar sozinho a cada 1 hora (idle e Análise)</label></div>' +
           '<div class="dica" id="lkSt">O painel joga na planilha uma linha por pessoa por dia, cada evento de idle e o resumo da semana (Geral e Returns). O Looker lê a planilha: escolhe a semana e vê os dias dela.</div>' +
           '<div class="dica" style="margin-top:6px">Usa o mesmo período e horário do item 2, com <b>todo</b> o pessoal da lista (não só Returns). Baixa uma planilha pronta pra apresentar: <b>Dashboard</b> com indicadores e 4 gráficos, Por pessoa, Por dia, Atividades (em que cada um passou o tempo) e Detalhe com scan in / scan out.</div>' +
           '<div class="dica">Idle calculado = tempo em IDLE ÷ (tempo no CD − break), contando <b>só as pessoas nos dias em que fizeram avaliação de Returns (QC)</b> dentro do horário. Meta: idle até 8% (aproveitamento ≥ 92%). Scan in / scan out e alocação vêm do Staff Tracking do WMS.</div>' +
@@ -3347,6 +3347,93 @@
     cfg.lkEm = Date.now(); salvarCfg();
     return { dias: T.Dias.linhas.length, ev: T.Eventos.linhas.length, sem: T.Semanas.linhas.length };
   }
+
+  // ---------- 📊 Análise da Qualidade (apresentação da supervisora): cubagem e Returns por dia ----------
+  // Manda pra mesma planilha do dash de idle (aba Analise): cubagem concluída por turno (últimos 14 dias),
+  // backlog de cubagem e de Returns (retrato de agora, gravado no dia de hoje) e Returns processados (QC, 7 dias).
+  var anRodando = false;
+  function anTurnoCub(r) {
+    var t = String(r[13] || '').match(/([123])/);
+    if (t) return 'T' + t[1];
+    var m = String(r[18] || '').match(/(\d{1,2}):(\d{2})/); if (!m) return '';
+    var min = +m[1] * 60 + +m[2];
+    return min >= 6 * 60 && min < 14 * 60 + 20 ? 'T1' : min >= 14 * 60 + 20 && min < 22 * 60 + 20 ? 'T2' : 'T3';
+  }
+  function anDiaCub(txt, hoje) { // "dd/mm" ou "dd/mm/aaaa hh:mm" -> aaaa-mm-dd (sem ano: o mais recente que não passa de hoje)
+    var m = String(txt || '').match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/); if (!m) return '';
+    var a = m[3] ? (m[3].length === 2 ? 2000 + +m[3] : +m[3]) : hoje.getFullYear(), d = new Date(a, +m[2] - 1, +m[1]);
+    if (!m[3] && d > hoje) d.setFullYear(a - 1);
+    return isoDia(d);
+  }
+  async function anColetar(aviso) {
+    var hoje = new Date(), hj = isoDia(hoje), itens = [], erros = [];
+    // 1) Cubiscan: backlog agora + concluídas por dia e turno
+    aviso('Cubagem: lendo o Cubiscan…', 10);
+    try {
+      var c1 = await ponte('cubiscan', { whs: 'BRFPE1', criados: true }), skus = {};
+      (c1.rows || []).forEach(function (r) { skus[String(r[2])] = 1; });
+      itens.push([hj, 'cub_back', Object.keys(skus).length]);
+      if (Array.isArray(c1.criados)) {
+        var por = {};
+        c1.criados.forEach(function (r) {
+          if (!/conclu/i.test(String(r[4]))) return;
+          var d = anDiaCub(r[18], hoje), t = anTurnoCub(r); if (!d || !t) return;
+          var hm = String(r[18] || '').match(/(\d{1,2}):(\d{2})/);
+          if (t === 'T3' && hm && +hm[1] < 12) { var x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() - 1); d = isoDia(x); } // madrugada conta no T3 do dia anterior
+          var o = por[d] = por[d] || { T1: 0, T2: 0, T3: 0 }; o[t]++;
+        });
+        Object.keys(por).forEach(function (d) { ['T1', 'T2', 'T3'].forEach(function (t) { itens.push([d, 'cub_' + t, por[d][t]]); }); });
+      }
+    } catch (e) { erros.push('Cubiscan: ' + e.message); }
+    // 2) Backlog de Returns (EOS · saldo pendente)
+    aviso('Returns: lendo o backlog no EOS…', 45);
+    try { var e1 = await ponte('eosBacklog', {}); itens.push([hj, 'ret_back', (e1.lhs || []).reduce(function (a, x) { return a + (x.saldo > 0 ? x.saldo : 0); }, 0)]); }
+    catch (e) { erros.push('EOS: ' + e.message); }
+    // 3) Returns processados: QC tasks concluídas por dia (últimos 7 dias)
+    for (var i = 0; i < 7; i++) {
+      var d0 = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - i), de = Math.floor(d0.getTime() / 1000), ate = de + 86399;
+      aviso('Returns processados: ' + isoDia(d0).split('-').reverse().slice(0, 2).join('/') + '…', 55 + i * 5);
+      try {
+        var pag = 1, total = 1, vistos = 0, ok = 0;
+        while (vistos < total && pag <= 60) {
+          var r = await retGet(RT + 'taskcenter/qctask/search_qc_task?ctime_from=' + de + '&ctime_to=' + ate + '&pageno=' + pag + '&count=200&task_type=2');
+          var l = r.list || []; total = r.total || 0; vistos += l.length;
+          l.forEach(function (x) { if (x.task_status === 80) ok++; });
+          if (!l.length) break; pag++;
+        }
+        itens.push([isoDia(d0), 'ret_proc', ok]);
+      } catch (e) { if (/Sessão/.test(e.message)) throw e; erros.push('WMS Returns: ' + e.message); break; }
+    }
+    return { itens: itens, erros: erros };
+  }
+  async function anEnviar(aviso) {
+    if (!cfg.lkUrl || !cfg.lkTok) throw new Error('Configure o link e a chave da planilha no item “Base do dash”.');
+    var R = await anColetar(aviso);
+    if (!R.itens.length) throw new Error(R.erros.join(' · ') || 'nada para mandar');
+    aviso('Mandando pra planilha…', 95);
+    var r = await ponte('planilha', { url: cfg.lkUrl, corpo: JSON.stringify({ token: cfg.lkTok, acao: 'base_analise', itens: R.itens }) }), j = null;
+    try { j = JSON.parse(r.texto); } catch (e) {}
+    if (!j || !j.ok) throw new Error('Planilha: ' + ((j && j.erro) || 'HTTP ' + r.status));
+    cfg.anEm = Date.now(); salvarCfg();
+    return { n: R.itens.length, erros: R.erros };
+  }
+  setInterval(async function () {
+    if (!SUP || !cfg.lkAuto || !cfg.lkUrl || !cfg.lkTok || anRodando || lkRodando || isRodando) return;
+    if (cfg.anEm && Date.now() - cfg.anEm < 60 * 60000) return;
+    if (cfg.anFalha && Date.now() - cfg.anFalha < 20 * 60000) return;
+    anRodando = true;
+    try { var r = await anEnviar(function () {}); delete cfg.anFalha; salvarCfg(); log('📊 Análise da Qualidade atualizada (' + r.n + ' valores' + (r.erros.length ? '; faltou: ' + r.erros.join(' · ') : '') + ').'); }
+    catch (e) { cfg.anFalha = Date.now(); salvarCfg(); log('❌ Análise da Qualidade não atualizou: ' + e.message, 'er'); }
+    anRodando = false;
+  }, 150000);
+  window.__anEnviar = anEnviar;
+  $('anAbrir').onclick = function () { var u = cfg.lkDash || cfg.lkUrl || ''; if (/^https:\/\/script\.google\.com\/.+\/exec$/.test(u)) window.open(u + '?p=analise', '_blank', 'noopener'); else lkAviso('Coloque o link do dashboard.'); };
+  $('anEnviarB').onclick = async function () {
+    var b = this; b.disabled = true; anRodando = true;
+    try { var r = await anEnviar(lkAviso); lkAviso('✅ Análise atualizada: ' + r.n + ' valores' + (r.erros.length ? ' · faltou: ' + r.erros.join(' · ') : '') + '.', 100); }
+    catch (e) { lkAviso('❌ ' + e.message, 0); }
+    anRodando = false; b.disabled = false;
+  };
   function lkAviso(t, pc) { alAviso(t, pc); $('lkSt').textContent = t; }
   $('lkUrl').value = cfg.lkUrl || ''; $('lkDash').value = cfg.lkDash || ''; $('lkAuto').checked = !!cfg.lkAuto;
   if (cfg.lkTok) $('lkTok').placeholder = '•••••• chave salva';
