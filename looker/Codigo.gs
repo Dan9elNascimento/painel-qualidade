@@ -14,9 +14,12 @@ function doPost(e) {
   lock.waitLock(30000);
   try {
     var d = JSON.parse(e.postData.contents);
+    // qualquer extensão (Sup ou normal) alimenta a Análise sem chave: só números agregados, campos fixos e dias recentes
+    if (d.acao === 'alim_quando') return saida({ ok: true, em: Number(PropertiesService.getScriptProperties().getProperty('AN_ALIM_EM') || 0) });
+    if (d.acao === 'alim_analise') return saida(anAlimentar(d.itens || []));
     var chave = PropertiesService.getScriptProperties().getProperty('CHAVE');
     if (!chave || d.token !== chave) return saida({ ok: false, erro: 'chave inválida' });
-    if (d.acao === 'base_analise') return saida({ ok: true, gravados: anGravar(d.itens || [], 'painel') });
+    if (d.acao === 'base_analise') { PropertiesService.getScriptProperties().setProperty('AN_ALIM_EM', String(Date.now())); return saida({ ok: true, gravados: anGravar(d.itens || [], 'painel') }); }
     if (d.acao !== 'base_idle') return saida({ ok: false, erro: 'ação desconhecida' });
     var ss = SpreadsheetApp.getActive(), total = {};
     ORDEM.forEach(function (nome) {
@@ -193,7 +196,7 @@ function anGravar(itens, fonte) {
     if (idx[k] != null) {
       var r = velhas[idx[k]];
       if (r[3] === 'manual' && fonte !== 'manual') return;
-      if (r[2] === v && r[3] === fonte) return;
+      if (r[2] === v) return;
       velhas[idx[k]] = [it[0], it[1], v, fonte, agora]; mudou = true;
     } else { idx[k] = velhas.length; velhas.push([it[0], it[1], v, fonte, agora]); novas.push(1); mudou = true; }
   });
@@ -204,6 +207,25 @@ function anGravar(itens, fonte) {
   if (velhas.length) sh.getRange(2, 1, velhas.length, 5).setValues(velhas);
   CacheService.getScriptCache().remove('an_kv');
   return itens.length;
+}
+
+// alimentação aberta (extensões do time): aceita só backlog de cubagem/Returns de hoje e Returns processados dos últimos 7 dias
+var AN_ALIM_CAMPOS = { cub_back: 0, ret_back: 0, ret_proc: 7 };
+function anAlimentar(itens) {
+  var em = String(Session.getActiveUser().getEmail() || '').toLowerCase();
+  if (em && !/@shopee\.com$/.test(em)) return { ok: false, erro: 'só conta Shopee' };
+  var tz = Session.getScriptTimeZone(), hoje = new Date(), ok = [];
+  var dia = function (n) { return Utilities.formatDate(new Date(hoje.getTime() - n * 86400000), tz, 'yyyy-MM-dd'); };
+  (Array.isArray(itens) ? itens : []).slice(0, 20).forEach(function (it) {
+    if (!Array.isArray(it) || !(it[1] in AN_ALIM_CAMPOS)) return;
+    var d = String(it[0] || ''), v = Number(it[2]), max = AN_ALIM_CAMPOS[it[1]];
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d > dia(0) || d < dia(max)) return;
+    if (!isFinite(v) || v < 0 || v > 50000 || Math.floor(v) !== v) return;
+    ok.push([d, it[1], v]);
+  });
+  if (!ok.length) return { ok: false, erro: 'nada válido' };
+  PropertiesService.getScriptProperties().setProperty('AN_ALIM_EM', String(Date.now()));
+  return { ok: true, gravados: anGravar(ok, 'extensao') };
 }
 
 function anIso(v) {

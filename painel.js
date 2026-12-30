@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '2.1.2';
+  var VERSAO = '2.2.0';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   // Dois modos no mesmo código: operação (extensão "Painel Qualidade") e gestão (extensão "Qualidade Sup", carrega com ?modo=sup)
   var SCR = document.currentScript, SUP = /[?&]modo=sup\b/.test((SCR && SCR.src) || '') || window.__painelForcarSup === true;
@@ -3367,7 +3367,8 @@
     if (!m[3] && d > hoje) d.setFullYear(a - 1);
     return isoDia(d);
   }
-  async function anColetar(aviso) {
+  async function anColetar(aviso, nDias) {
+    nDias = nDias || 7;
     var hoje = new Date(), hj = isoDia(hoje), itens = [], erros = [];
     // 1a) Cubiscan · backlog: só o "com estoque · acionável" (SKU único com estoque = Sim), igual ao card do site
     aviso('Cubagem: lendo o backlog no Cubiscan…', 8);
@@ -3382,7 +3383,7 @@
     try { var e1 = await ponte('eosBacklog', {}); itens.push([hj, 'ret_back', (e1.lhs || []).reduce(function (a, x) { return a + (x.saldo > 0 ? x.saldo : 0); }, 0)]); }
     catch (e) { erros.push('EOS: ' + e.message); }
     // 3) Returns processados: QC tasks concluídas por dia (últimos 7 dias)
-    for (var i = 0; i < 7; i++) {
+    for (var i = 0; i < nDias; i++) {
       var d0 = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - i), de = Math.floor(d0.getTime() / 1000), ate = de + 86399;
       aviso('Returns processados: ' + isoDia(d0).split('-').reverse().slice(0, 2).join('/') + '…', 55 + i * 5);
       try {
@@ -3409,15 +3410,34 @@
     cfg.anEm = Date.now(); salvarCfg();
     return { n: R.itens.length, erros: R.erros };
   }
-  setInterval(async function () {
-    if (!SUP || !cfg.lkAuto || !cfg.lkUrl || !cfg.lkTok || anRodando || lkRodando || isRodando) return;
-    if (cfg.anEm && Date.now() - cfg.anEm < 60 * 60000) return;
-    if (cfg.anFalha && Date.now() - cfg.anFalha < 20 * 60000) return;
-    anRodando = true;
-    try { var r = await anEnviar(function () {}); delete cfg.anFalha; salvarCfg(); log('📊 Análise da Qualidade atualizada (' + r.n + ' valores' + (r.erros.length ? '; faltou: ' + r.erros.join(' · ') : '') + ').'); }
-    catch (e) { cfg.anFalha = Date.now(); salvarCfg(); log('❌ Análise da Qualidade não atualizou: ' + e.message, 'er'); }
-    anRodando = false;
-  }, 150000);
+  // 🤝 alimentação automática da Análise: qualquer extensão aberta no WMS (Sup ou normal) manda cubagem e Returns.
+  // Pergunta antes se alguém já mandou na última hora, pra não repetir; manda só números do dia (nada de nomes).
+  var AN_URL_PADRAO = 'https://script.google.com/a/macros/shopee.com/s/AKfycbweXkntVYG1aPG7M6D8ABtrlYtlLyDQ8zZ6jkgy8q5SLR8aPlz3isb_U-MRBUv0tszx/exec';
+  function anUrl() { var u = cfg.lkUrl || ''; return /^https:\/\/script\.google\.com\/.+\/exec$/.test(u) ? u : AN_URL_PADRAO; }
+  async function anPost(corpo) {
+    var r = await ponte('planilha', { url: anUrl(), corpo: JSON.stringify(corpo) }), j = null;
+    try { j = JSON.parse(r.texto); } catch (e) {}
+    if (!j || !j.ok) throw new Error((j && j.erro) || 'HTTP ' + r.status);
+    return j;
+  }
+  async function anAlimentar() {
+    var q = await anPost({ acao: 'alim_quando' });
+    if (q.em && Date.now() - q.em < 55 * 60000) return null;            // alguém do time já atualizou
+    var R = await anColetar(function () {}, 2);
+    if (!R.itens.length) throw new Error(R.erros.join(' · ') || 'nada para mandar');
+    var j = await anPost({ acao: 'alim_analise', itens: R.itens });
+    return { n: j.gravados || 0, erros: R.erros };
+  }
+  setTimeout(function () {
+    setInterval(async function () {
+      if (!temApp || cfg.anAlimOff || anRodando || lkRodando || isRodando || document.hidden) return;
+      if (cfg.anChk && Date.now() - cfg.anChk < 20 * 60000) return;
+      anRodando = true; cfg.anChk = Date.now(); salvarCfg();
+      try { var r = await anAlimentar(); if (r) { cfg.anEm = Date.now(); salvarCfg(); log('📊 Análise da Qualidade alimentada (' + r.n + ' valores' + (r.erros.length ? '; faltou: ' + r.erros.join(' · ') : '') + ').'); } }
+      catch (e) { if (/Sessão/.test(e.message)) cfg.anChk = Date.now() - 15 * 60000; salvarCfg(); }
+      anRodando = false;
+    }, 120000);
+  }, 30000 + Math.floor(Math.random() * 90000));
   window.__anEnviar = anEnviar;
   $('anAbrir').onclick = function () { var u = cfg.lkDash || cfg.lkUrl || ''; if (/^https:\/\/script\.google\.com\/.+\/exec$/.test(u)) window.open(u + '?p=analise', '_blank', 'noopener'); else lkAviso('Coloque o link do dashboard.'); };
   $('anEnviarB').onclick = async function () {
