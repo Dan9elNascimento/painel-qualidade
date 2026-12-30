@@ -325,7 +325,25 @@ function analiseDados() {
   }
   var ot = {};
   try { ot = anOnbTrein(); } catch (e) { erros.onb = String(e.message || e); }
-  return { kv: anKv(), onb: ot.onb || {}, tre: ot.tre || {}, hcEm: Number(pr.getProperty('AN_HC_EM') || 0), erros: erros, em: new Date().toISOString(), hoje: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd') };
+  var kv = anKv();
+  try { anReturnsAba(kv); } catch (e) { erros.ret = String(e.message || e); }
+  return { kv: kv, onb: ot.onb || {}, tre: ot.tre || {}, hcEm: Number(pr.getProperty('AN_HC_EM') || 0), erros: erros, em: new Date().toISOString(), hoje: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd') };
+}
+
+// aba "Returns" (preenchida à mão / colada do painel): Data · Processamento · Putaway · Backlog · Observação
+// vale mais que o automático; só o "Editar" da página vale mais que ela
+function anReturnsAba(kv) {
+  var sh = SpreadsheetApp.getActive().getSheetByName('Returns');
+  if (!sh || sh.getLastRow() < 2) return;
+  sh.getRange(2, 1, sh.getLastRow() - 1, 5).getValues().forEach(function (r) {
+    var d = anIso(r[0]); if (!d) return;
+    var o = kv[d] = kv[d] || {}, man = o._man || {};
+    [['ret_proc', r[1]], ['ret_put', r[2]], ['ret_back', r[3]]].forEach(function (x) {
+      if (x[1] === '' || x[1] == null || man[x[0]]) return;
+      var n = Number(String(x[1]).replace(/\./g, '').replace(',', '.')); if (!isNaN(n)) { o[x[0]] = n; (o._pl = o._pl || {})[x[0]] = 1; }
+    });
+    if (r[4] !== '' && r[4] != null && !man.obs) o.ret_obs = String(r[4]);
+  });
 }
 
 // a página chama em segundo plano quando o HC por LC tem mais de 6h

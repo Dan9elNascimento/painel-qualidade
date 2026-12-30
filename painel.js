@@ -2,7 +2,7 @@
    Tudo roda no navegador de quem clicou, com o login dessa pessoa. Nenhum dado sai do PC. */
 (function () {
   'use strict';
-  var VERSAO = '2.1.0';
+  var VERSAO = '2.1.1';
   var ULTIMAS = { ext: '1.0.0', app: '1.4.0' };   // versões mais novas da extensão e do app (aviso de atualização)
   // Dois modos no mesmo código: operação (extensão "Painel Qualidade") e gestão (extensão "Qualidade Sup", carrega com ?modo=sup)
   var SCR = document.currentScript, SUP = /[?&]modo=sup\b/.test((SCR && SCR.src) || '') || window.__painelForcarSup === true;
@@ -3367,24 +3367,38 @@
   }
   async function anColetar(aviso) {
     var hoje = new Date(), hj = isoDia(hoje), itens = [], erros = [];
-    // 1) Cubiscan: backlog agora + concluídas por dia e turno
-    aviso('Cubagem: lendo o Cubiscan…', 10);
+    // 1a) Cubiscan · backlog: só o "com estoque · acionável" (SKU único com estoque = Sim), igual ao card do site
+    aviso('Cubagem: lendo o backlog no Cubiscan…', 8);
     try {
-      var c1 = await ponte('cubiscan', { whs: 'BRFPE1', criados: true }), skus = {};
-      (c1.rows || []).forEach(function (r) { skus[String(r[2])] = 1; });
-      itens.push([hj, 'cub_back', Object.keys(skus).length]);
-      if (Array.isArray(c1.criados)) {
-        var por = {};
-        c1.criados.forEach(function (r) {
-          if (!/conclu/i.test(String(r[4]))) return;
-          var d = anDiaCub(r[18], hoje), t = anTurnoCub(r); if (!d || !t) return;
-          var hm = String(r[18] || '').match(/(\d{1,2}):(\d{2})/);
-          if (t === 'T3' && hm && +hm[1] < 12) { var x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() - 1); d = isoDia(x); } // madrugada conta no T3 do dia anterior
-          var o = por[d] = por[d] || { T1: 0, T2: 0, T3: 0 }; o[t]++;
+      var c1 = await ponte('cubiscan', { whs: 'BRFPE1' }), sim = {};
+      (c1.rows || []).forEach(function (r) { if (String(r[14]) === 'Sim') sim[String(r[2])] = 1; });
+      itens.push([hj, 'cub_back', Object.keys(sim).length]);
+    } catch (e) { erros.push('Cubiscan backlog: ' + e.message); }
+    // 1b) Cubiscan · Produtividade (aba "Produtividade", De/Até = o dia): soma dos reps por turno
+    aviso('Cubagem: produtividade por dia no Cubiscan…', 25);
+    try {
+      var nd = cfg.anCubEm ? 3 : 14, dias = [];
+      for (var k = 0; k < nd; k++) dias.push(isoDia(new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - k)));
+      var cp = await ponte('cubProd', { whs: 'BRFPE1', dias: dias }), amostra = '';
+      Object.keys((cp && cp.dias) || {}).forEach(function (d) {
+        var R = cp.dias[d]; if (!R || R.erro) return;
+        var reps = Array.isArray(R) ? R : (R.reps || R.rows || R.lista || R.data || []);
+        if (!Array.isArray(reps)) return;
+        var o = { T1: 0, T2: 0, T3: 0 }, reconheceu = !reps.length;
+        reps.forEach(function (x) {
+          if (Array.isArray(x)) return;
+          if (!amostra) amostra = Object.keys(x).join(',');
+          if (x.wh && String(x.wh).toUpperCase() !== 'BRFPE1') return;
+          var t = String(x.turno || x.shift || x.t || '').match(/([123])/);
+          var n = Number(x.total != null ? x.total : x.qtd != null ? x.qtd : x.n != null ? x.n : x.count);
+          if (t && !isNaN(n)) { o['T' + t[1]] += n; reconheceu = true; }
         });
-        Object.keys(por).forEach(function (d) { ['T1', 'T2', 'T3'].forEach(function (t) { itens.push([d, 'cub_' + t, por[d][t]]); }); });
-      }
-    } catch (e) { erros.push('Cubiscan: ' + e.message); }
+        if (reconheceu) ['T1', 'T2', 'T3'].forEach(function (t) { itens.push([d, 'cub_' + t, o[t]]); });
+      });
+      if (amostra && !itens.some(function (x) { return /^cub_T/.test(x[1]); })) erros.push('Cubiscan produtividade: formato novo (' + amostra + ')');
+      if (amostra) cfg.anCubCampos = amostra;
+      cfg.anCubEm = Date.now(); salvarCfg();
+    } catch (e) { erros.push('Cubiscan produtividade: ' + e.message + (/desconhecida|Ação/.test(e.message) ? ' (atualize a extensão Qualidade Sup para a 1.5.0)' : '')); }
     // 2) Backlog de Returns (EOS · saldo pendente)
     aviso('Returns: lendo o backlog no EOS…', 45);
     try { var e1 = await ponte('eosBacklog', {}); itens.push([hj, 'ret_back', (e1.lhs || []).reduce(function (a, x) { return a + (x.saldo > 0 ? x.saldo : 0); }, 0)]); }

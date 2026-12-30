@@ -585,9 +585,9 @@ function desenhar() {
   // ---------- 5. Returns ----------
   c = '<div class="g3">' + [['proc', 'Processamento', 'QC concluído no WMS'], ['put', 'Putaway', 'guardado no estoque'], ['back', 'Backlog', 'EOS · saldo pendente']].map(function (x) {
     var v = rS ? rS[x[0]] : null, vs = rp(x[0], dias), va = rp(x[0], diasAnt), bk = x[0] === 'back';
-    return '<div class="card rcard' + (bk ? ' bkc' : '') + '"><div class="ch"><h3>' + x[1] + ' de Returns</h3><span class="chs">' + x[2] + (man(S, 'ret_' + x[0]) ? ' · editado' : '') + '</span></div><div class="destaque peq"><b class="cnt" data-v="' + (v == null ? '' : v) + '">' + n0(v) + '</b><div class="cmp"><span>' + (bk ? 'média ' + sem.rot + ' <b>' + n0(media(vs)) + '</b>' : sem.rot + ' até ' + DS[iA] + ' <b>' + n0(somaV(ateDia(vs, iA))) + '</b> ' + delta(somaV(ateDia(vs, iA)), somaV(ateDia(va, iA)))) + '</span></div></div>' +
+    return '<div class="card rcard' + (bk ? ' bkc' : '') + '"><div class="ch"><h3>' + x[1] + ' de Returns</h3><span class="chs">' + x[2] + (man(S, 'ret_' + x[0]) ? ' · editado' : ((kv(S)._pl || {})['ret_' + x[0]] ? ' · da planilha' : '')) + '</span></div><div class="destaque peq"><b class="cnt" data-v="' + (v == null ? '' : v) + '">' + n0(v) + '</b><div class="cmp"><span>' + (bk ? 'média ' + sem.rot + ' <b>' + n0(media(vs)) + '</b>' : sem.rot + ' até ' + DS[iA] + ' <b>' + n0(somaV(ateDia(vs, iA))) + '</b> ' + delta(somaV(ateDia(vs, iA)), somaV(ateDia(va, iA)))) + '</span></div></div>' +
       grafLinha(dias, [{ nome: semAnt.rot, vals: va, cor: COR.cinza, trac: 1 }, { nome: sem.rot, vals: vs, cor: bk ? COR.navy : COR.lar, area: !bk }], { W: 420, h: 210 }) + '</div>';
-  }).join('') + '</div>';
+  }).join('') + '</div>' + (kv(S).ret_obs ? '<div class="card nota-card" style="margin-top:14px">' + esc(kv(S).ret_obs) + '</div>' : '');
   h += secao('sec-ret', '05', 'Returns', 'Processamento, putaway e backlog de devoluções', c);
 
   // ---------- 6. OBS ----------

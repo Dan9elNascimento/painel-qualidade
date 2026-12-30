@@ -16,6 +16,16 @@ async function cubiscanNoQuadro(whs, comCriados) {
   return { info: 'Cubiscan respondeu sem linhas' };
 }
 
+// Produtividade do Cubiscan por dia: a mesma função da aba "Produtividade" (filtro De/Até), um dia por vez.
+async function cubProdNoQuadro(whs, dias) {
+  if (!(window.google && google.script && google.script.run)) return { info: 'app do Cubiscan carregando' };
+  const chama = (d) => new Promise((ok, erro) => google.script.run.withSuccessHandler(ok)
+    .withFailureHandler((e) => erro(new Error(String((e && e.message) || e)))).getCubbingProdClient({ from: d, to: d, whs: whs }));
+  const out = {};
+  for (const d of dias || []) { try { const r = await chama(d); out[d] = typeof r === 'string' ? JSON.parse(r) : r; } catch (e) { out[d] = { erro: String(e.message || e) }; } }
+  return { ok: true, dados: { dias: out } };
+}
+
 // Roda dentro de cada quadro do EOS: lê a lista "LH recebida" com o saldo.
 function eosNoQuadro() {
   const ops = [...document.querySelectorAll('option')].map((o) => o.textContent.replace(/\s+/g, ' ').trim()).filter((t) => /saldo\s*:/i.test(t));
@@ -79,6 +89,7 @@ chrome.runtime.onMessage.addListener((msg, sender, responder) => {
       let dados;
       if (msg.acao === 'ping') dados = { versao: chrome.runtime.getManifest().version };
       else if (msg.acao === 'cubiscan') dados = await rodarEmSite(CUB_URL, cubiscanNoQuadro, [msg.whs || 'BRFPE1', !!msg.criados], 150);
+      else if (msg.acao === 'cubProd') dados = await rodarEmSite(CUB_URL, cubProdNoQuadro, [msg.whs || 'BRFPE1', (msg.dias || []).slice(0, 21)], 180);
       else if (msg.acao === 'eosBacklog') dados = await rodarEmSite(EOS_URL, eosNoQuadro, [], 90);
       else if (msg.acao === 'planilha') dados = await enviarPlanilha(msg.url, msg.corpo);
       else if (msg.acao === 'qualito') dados = await enviarQualito(msg.url, msg.corpo, msg.token);
