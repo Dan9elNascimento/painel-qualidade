@@ -329,13 +329,24 @@ function rolling(dFim) { // RR 7 dias: soma RR / soma pedidos
 // ---------- carregar ----------
 function carregar() {
   $('app').innerHTML = '<div class="carregando"><div><div class="spin"></div>Carregando os indicadores…</div></div>';
-  google.script.run.withSuccessHandler(function (r) { D = r; iniciar(); hcFundo(); }).withFailureHandler(function (e) { $('app').innerHTML = '<div class="carregando">Não consegui ler os dados: ' + esc(e.message) + '</div>'; }).analiseDados();
+  google.script.run.withSuccessHandler(function (r) { D = r; iniciar(); hcFundo(); cubFundo(); }).withFailureHandler(function (e) { $('app').innerHTML = '<div class="carregando">Não consegui ler os dados: ' + esc(e.message) + '</div>'; }).analiseDados();
 }
 function hcFundo() {
   if (hcFeito || !google.script.run.analiseHc) return;
   if (D.hcEm && Date.now() - D.hcEm < 6 * 3600e3) return;
   hcFeito = true;
   google.script.run.withSuccessHandler(function (r) { if (!r) return; (D.kv[r.data] = D.kv[r.data] || {}).hc_lc = r.hc; desenhar(); }).withFailureHandler(function (e) { D.hcErro = e.message; desenhar(); }).analiseHc();
+}
+var cubFeito = false;
+function cubFundo() { // relê a base do Cubiscan (DB - Cubbing) em segundo plano a cada 30 min
+  if (cubFeito || !google.script.run.analiseCub) return;
+  if (D.cubEm && Date.now() - D.cubEm < 30 * 60000) return;
+  cubFeito = true;
+  google.script.run.withSuccessHandler(function (por) {
+    if (!por) return;
+    for (var k = 0; k < 21; k++) { var d = soma(D.hoje, -k), x = por[d] || { T1: 0, T2: 0, T3: 0 }, o = D.kv[d] = D.kv[d] || {}, m = o._man || {}; ['T1', 'T2', 'T3'].forEach(function (t) { if (!m['cub_' + t]) o['cub_' + t] = x[t]; }); }
+    desenhar();
+  }).withFailureHandler(function () {}).analiseCub();
 }
 function iniciar() {
   if (!est.dia) est.dia = soma(D.hoje, -1);
@@ -580,7 +591,7 @@ function desenhar() {
     '<div class="lt tot"><span>Total realizado</span><b class="cnt" data-v="' + (cS ? cS.tot : '') + '">' + n0(cS && cS.tot) + '</b></div>' +
     '<div class="bk-box"><span>Backlog de cubagem' + (man(S, 'cub_back') ? ' · editado' : '') + '</span><b class="cnt" data-v="' + (cS && cS.back != null ? cS.back : '') + '">' + n0(cS && cS.back) + '</b>' + spark(dias, cbV) + '</div>' +
     '<div class="cmp v"><span>' + sem.rot + ' até ' + DS[iA] + ' <b>' + n0(somaV(ateDia(cuV, iA))) + '</b></span><span>' + semAnt.rot + ' <b>' + n0(somaV(ateDia(cuVA, iA))) + '</b> ' + delta(somaV(ateDia(cuV, iA)), somaV(ateDia(cuVA, iA))) + '</span></div></div></div>';
-  h += secao('sec-cub', '04', 'Cubagem', 'Cubiscan · BRFPE1 · tarefas concluídas por turno e backlog no fim do dia', c);
+  h += secao('sec-cub', '04', 'Cubagem', 'Cubiscan · BRFPE1 · só o time da qualidade (lista de HC) · backlog acionável (com estoque)', c);
 
   // ---------- 5. Returns ----------
   c = '<div class="g3">' + [['proc', 'Processamento', 'QC concluído no WMS'], ['put', 'Putaway', 'guardado no estoque'], ['back', 'Backlog', 'EOS · saldo pendente']].map(function (x) {

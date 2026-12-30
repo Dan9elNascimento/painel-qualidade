@@ -290,6 +290,17 @@ function anColetarHc() {
   if (!cab) throw new Error('colunas Cargo/LC não encontradas na LISTA');
   function col(nome) { var j = cab.indexOf(nome); return j < 0 ? null : sh.getRange(lin + 1, j + 1, nl - lin, 1).getDisplayValues(); }
   var cargo = col('Cargo'), status = col('Status'), lc = col('LC'), turno = col('Turno');
+  // time da qualidade (pra contar a cubagem só de quem é nosso): setor, processo ou subprocesso = Qualidade
+  var setor = col('Setor'), proc = col('Processo'), sub = col('Sub-processo'), wms = col('WMS Account/Email'), mail = col('E-mail Shopee'), timeQ = {};
+  for (var q = 0; q < cargo.length; q++) {
+    var ehQ = /QUALIDADE/i.test([setor && setor[q][0], proc && proc[q][0], sub && sub[q][0]].join('|'));
+    if (!ehQ) continue;
+    [wms && wms[q][0], mail && mail[q][0]].forEach(function (e) { var lg = String(e || '').trim().toLowerCase().split('@')[0]; if (lg) timeQ[lg] = anTurno(turno[q][0]) || ''; });
+  }
+  Object.keys(HC_EXCECOES).forEach(function (lg) { if (HC_EXCECOES[lg].s === 'QUALIDADE') timeQ[lg] = timeQ[lg] || (anTurno(HC_EXCECOES[lg].t) || 'T2'); });
+  // turno de quem é exceção vem do HC mesmo que o setor esteja errado
+  for (var q2 = 0; q2 < cargo.length; q2++) [wms && wms[q2][0], mail && mail[q2][0]].forEach(function (e) { var lg = String(e || '').trim().toLowerCase().split('@')[0]; if (lg && HC_EXCECOES[lg] && anTurno(turno[q2][0])) timeQ[lg] = anTurno(turno[q2][0]); });
+  PropertiesService.getScriptProperties().setProperty('AN_TIME', JSON.stringify(timeQ));
   var o = { LC0: 0, LC1: 0, LC2: 0, LC3: 0, LC4: 0, LC5: 0, tot: 0, turno: {} };
   for (var k = 0; k < cargo.length; k++) {
     if (AN_CARGOS.indexOf(String(cargo[k][0]).trim().toUpperCase()) < 0) continue;
@@ -327,7 +338,7 @@ function analiseDados() {
   try { ot = anOnbTrein(); } catch (e) { erros.onb = String(e.message || e); }
   var kv = anKv();
   try { anReturnsAba(kv); } catch (e) { erros.ret = String(e.message || e); }
-  return { kv: kv, onb: ot.onb || {}, tre: ot.tre || {}, hcEm: Number(pr.getProperty('AN_HC_EM') || 0), erros: erros, em: new Date().toISOString(), hoje: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd') };
+  return { kv: kv, onb: ot.onb || {}, tre: ot.tre || {}, hcEm: Number(pr.getProperty('AN_HC_EM') || 0), cubEm: Number(pr.getProperty('AN_CUB_EM') || 0), erros: erros, em: new Date().toISOString(), hoje: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd') };
 }
 
 // aba "Returns" (preenchida à mão / colada do painel): Data · Processamento · Putaway · Backlog · Observação
@@ -357,6 +368,35 @@ function analiseHc() {
     PropertiesService.getScriptProperties().setProperty('AN_HC_EM', String(Date.now()));
     return { data: hoje, hc: o };
   } finally { lock.releaseLock(); }
+}
+
+// Cubagem por turno (produtividade): DB - Cubbing · Base_concluidos (só leitura), contando só o time da qualidade
+// (lista de HC + exceções). Data = data de conclusão, turno = turno da pessoa no HC — igual à aba Produtividade do Cubiscan.
+var AN_CUB_ID = '__CUB_ID__';
+function analiseCub() {
+  if (!podeVer()) throw new Error('sem acesso');
+  var pr = PropertiesService.getScriptProperties(), timeQ = JSON.parse(pr.getProperty('AN_TIME') || 'null');
+  if (!timeQ) { anColetarHc(); timeQ = JSON.parse(pr.getProperty('AN_TIME') || '{}'); }
+  var sh = SpreadsheetApp.openById(AN_CUB_ID).getSheetByName('Base_concluidos'), tz = Session.getScriptTimeZone();
+  var limite = Utilities.formatDate(new Date(Date.now() - 22 * 864e5), tz, 'yyyy-MM-dd'), por = {}, ult = sh.getLastRow(), lido = 0, fim = false;
+  while (!fim && lido < ult - 1) {
+    var n = Math.min(10000, ult - 1 - lido);
+    var whs = sh.getRange(2 + lido, 2, n, 1).getValues(), op = sh.getRange(2 + lido, 9, n, 1).getValues(), dc = sh.getRange(2 + lido, 12, n, 1).getValues();
+    for (var i = 0; i < n; i++) {
+      var d = anIso(dc[i][0]); if (!d) continue;
+      if (d < limite) { fim = true; break; }   // a base vem da conclusão mais nova pra mais antiga
+      if (String(whs[i][0]) !== 'BRFPE1') continue;
+      var lg = String(op[i][0]).trim().toLowerCase().split('@')[0], t = timeQ[lg];
+      if (t === undefined) continue;
+      var o = por[d] = por[d] || { T1: 0, T2: 0, T3: 0 }; if (o[t] != null) o[t]++;
+    }
+    lido += n;
+  }
+  var itens = [], hoje = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  for (var k = 0; k < 21; k++) { var dd = Utilities.formatDate(new Date(Date.now() - k * 864e5), tz, 'yyyy-MM-dd'), x = por[dd] || { T1: 0, T2: 0, T3: 0 }; ['T1', 'T2', 'T3'].forEach(function (t) { itens.push([dd, 'cub_' + t, x[t]]); }); }
+  anGravar(itens, 'cubiscan');
+  pr.setProperty('AN_CUB_EM', String(Date.now()));
+  return por;
 }
 
 // botão "Editar" da página: valor vazio devolve o campo pro automático
