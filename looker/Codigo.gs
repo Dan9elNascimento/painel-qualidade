@@ -338,7 +338,7 @@ function analiseDados() {
   try { ot = anOnbTrein(); } catch (e) { erros.onb = String(e.message || e); }
   var kv = anKv();
   try { anReturnsAba(kv); } catch (e) { erros.ret = String(e.message || e); }
-  return { kv: kv, onb: ot.onb || {}, tre: ot.tre || {}, hcEm: Number(pr.getProperty('AN_HC_EM') || 0), cubEm: Number(pr.getProperty('AN_CUB_EM') || 0), erros: erros, em: new Date().toISOString(), hoje: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd') };
+  return { kv: kv, onb: ot.onb || {}, tre: ot.tre || {}, hcEm: Number(pr.getProperty('AN_HC_EM') || 0), cubEm: Number(pr.getProperty('AN_CUB_EM2') || 0), erros: erros, em: new Date().toISOString(), hoje: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd') };
 }
 
 // aba "Returns" (preenchida à mão / colada do painel): Data · Processamento · Putaway · Backlog · Observação
@@ -377,6 +377,7 @@ function analiseCub() {
   if (!podeVer()) throw new Error('sem acesso');
   var pr = PropertiesService.getScriptProperties(), timeQ = JSON.parse(pr.getProperty('AN_TIME') || 'null');
   if (!timeQ) { anColetarHc(); timeQ = JSON.parse(pr.getProperty('AN_TIME') || '{}'); }
+  Object.keys(HC_EXCECOES).forEach(function (lg) { if (HC_EXCECOES[lg].s === 'QUALIDADE' && timeQ[lg] === undefined) timeQ[lg] = anTurno(HC_EXCECOES[lg].t) || 'T2'; });
   var sh = SpreadsheetApp.openById(AN_CUB_ID).getSheetByName('Base_concluidos'), tz = Session.getScriptTimeZone();
   var limite = Utilities.formatDate(new Date(Date.now() - 22 * 864e5), tz, 'yyyy-MM-dd'), por = {}, ult = sh.getLastRow(), lido = 0, fim = false;
   while (!fim && lido < ult - 1) {
@@ -395,7 +396,7 @@ function analiseCub() {
   var itens = [], hoje = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
   for (var k = 0; k < 21; k++) { var dd = Utilities.formatDate(new Date(Date.now() - k * 864e5), tz, 'yyyy-MM-dd'), x = por[dd] || { T1: 0, T2: 0, T3: 0 }; ['T1', 'T2', 'T3'].forEach(function (t) { itens.push([dd, 'cub_' + t, x[t]]); }); }
   anGravar(itens, 'cubiscan');
-  pr.setProperty('AN_CUB_EM', String(Date.now()));
+  pr.setProperty('AN_CUB_EM2', String(Date.now()));
   return por;
 }
 
