@@ -389,12 +389,13 @@ function analiseCub() {
       if (String(whs[i][0]) !== 'BRFPE1') continue;
       var lg = String(op[i][0]).trim().toLowerCase().split('@')[0], t = timeQ[lg];
       if (t === undefined) continue;
-      var o = por[d] = por[d] || { T1: 0, T2: 0, T3: 0 }; if (o[t] != null) o[t]++;
+      var o = por[d] = por[d] || { T1: 0, T2: 0, T3: 0, p: {} }; if (o[t] != null) o[t]++;
+      var pp = o.p[lg] = o.p[lg] || [t, 0]; pp[1]++;
     }
     lido += n;
   }
   var itens = [], hoje = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
-  for (var k = 0; k < 21; k++) { var dd = Utilities.formatDate(new Date(Date.now() - k * 864e5), tz, 'yyyy-MM-dd'), x = por[dd] || { T1: 0, T2: 0, T3: 0 }; ['T1', 'T2', 'T3'].forEach(function (t) { itens.push([dd, 'cub_' + t, x[t]]); }); }
+  for (var k = 0; k < 21; k++) { var dd = Utilities.formatDate(new Date(Date.now() - k * 864e5), tz, 'yyyy-MM-dd'), x = por[dd] || { T1: 0, T2: 0, T3: 0, p: {} }; ['T1', 'T2', 'T3'].forEach(function (t) { itens.push([dd, 'cub_' + t, x[t]]); }); itens.push([dd, 'cub_pes', x.p]); }
   anGravar(itens, 'cubiscan');
   pr.setProperty('AN_CUB_EM2', String(Date.now()));
   return por;

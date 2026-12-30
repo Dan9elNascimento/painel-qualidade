@@ -263,6 +263,16 @@ body.tv .acoes .bt:not(#bTv), body.tv .sel-sem { display:none; }
 
 @media (max-width:1300px) { .placar { grid-template-columns:repeat(3,1fr); } .g-mot { grid-template-columns:1fr; } }
 @media (max-width:1050px) { .g-rr, .g2, .g3, .g-side { grid-template-columns:1fr; } .placar { grid-template-columns:1fr 1fr; } }
+
+.lt.clic { cursor:pointer; border-radius:10px; padding-left:6px; padding-right:6px; margin:0 -6px; }
+.lt.clic:hover, .lt.ab { background:var(--lar-cl); }
+.pt .seta { font-style:normal; font-size:9px; margin-left:2px; }
+.quem { background:#FFF8F5; border-left:3px solid var(--lar); border-radius:0 10px 10px 0; padding:6px 10px; margin:4px 0 6px; max-height:240px; overflow:auto; }
+.qh, .qp { display:grid; grid-template-columns:1fr 44px 44px; gap:6px; align-items:center; font-size:11.5px; padding:3px 0; }
+.qh { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--fraco); }
+.qh span:not(:first-child), .qp b, .qp em { text-align:right; }
+.qp span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.qp b { font-family:var(--num); color:var(--navy); } .qp em { font-style:normal; font-family:var(--num); color:var(--suave); }
 </style>
 </head>
 <body>
@@ -278,7 +288,7 @@ var MOTIVOS = ['SPILLED CONTENTS', 'WRONG ITEM', 'ITEM MISSING', 'DAMAGED OTHERS
 var LCS = ['LC0', 'LC1', 'LC2', 'LC3', 'LC4', 'LC5'];
 var LC_NOME = { LC0: 'LC0', LC1: 'LC1', LC2: 'LC2', LC3: 'LC3', LC4: 'LC4', LC5: 'Veterano' };
 var LC_COR = { LC0: '#FFD3C4', LC1: '#FDB59C', LC2: '#F98F6B', LC3: '#F26B3A', LC4: '#E04A23', LC5: '#1B2433' };
-var D = null, est = { sem: '', dia: '', primeira: true, tv: false }, hcFeito = false;
+var D = null, est = { sem: '', dia: '', primeira: true, tv: false, cubT: '' }, hcFeito = false;
 
 function $(id) { return document.getElementById(id); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -344,7 +354,7 @@ function cubFundo() { // relê a base do Cubiscan (DB - Cubbing) em segundo plan
   cubFeito = true;
   google.script.run.withSuccessHandler(function (por) {
     if (!por) return;
-    for (var k = 0; k < 21; k++) { var d = soma(D.hoje, -k), x = por[d] || { T1: 0, T2: 0, T3: 0 }, o = D.kv[d] = D.kv[d] || {}, m = o._man || {}; ['T1', 'T2', 'T3'].forEach(function (t) { if (!m['cub_' + t]) o['cub_' + t] = x[t]; }); }
+    for (var k = 0; k < 21; k++) { var d = soma(D.hoje, -k), x = por[d] || { T1: 0, T2: 0, T3: 0 }, o = D.kv[d] = D.kv[d] || {}, m = o._man || {}; ['T1', 'T2', 'T3'].forEach(function (t) { if (!m['cub_' + t]) o['cub_' + t] = x[t]; }); o.cub_pes = x.p || {}; }
     desenhar();
   }).withFailureHandler(function () {}).analiseCub();
 }
@@ -587,7 +597,14 @@ function desenhar() {
   var cut = function (t) { return dias.map(function (d) { var x = cubDia(d); return x ? x[t] : null; }); };
   c = '<div class="g-side"><div class="card"><div class="ch"><h3>Cubagem realizada por dia e turno</h3><div class="leg"><i style="background:' + COR.T1 + '"></i>T1<i style="background:' + COR.T2 + '"></i>T2<i style="background:' + COR.T3 + '"></i>T3</div></div>' +
     grafPilha(dias, ['T1', 'T2', 'T3'].map(function (t) { return { nome: t, vals: cut(t), cor: COR[t] }; })) + '</div>';
-  c += '<div class="card lateral"><div class="ch"><h3>' + DS[dt(S).getDay()] + ', ' + ddmm(S) + '</h3></div>' + ['T1', 'T2', 'T3'].map(function (t) { return '<div class="lt"><span class="pt ' + t + '">' + t + '</span><b class="cnt" data-v="' + (cS && cS[t] != null ? cS[t] : '') + '">' + n0(cS && cS[t]) + '</b></div>'; }).join('') +
+  var pesDia = kv(S).cub_pes || {}, pesSem = {};
+  dias.forEach(function (d) { var p = kv(d).cub_pes || {}; Object.keys(p).forEach(function (lg) { pesSem[lg] = (pesSem[lg] || 0) + (p[lg][1] || 0); }); });
+  c += '<div class="card lateral"><div class="ch"><h3>' + DS[dt(S).getDay()] + ', ' + ddmm(S) + '</h3><span class="chs">clique no turno</span></div>' + ['T1', 'T2', 'T3'].map(function (t) {
+    var ab = est.cubT === t, quem = Object.keys(pesDia).filter(function (lg) { return pesDia[lg][0] === t && pesDia[lg][1] > 0; }).sort(function (a, b) { return pesDia[b][1] - pesDia[a][1]; });
+    var r = '<div class="lt clic' + (ab ? ' ab' : '') + '" data-cubt="' + t + '"><span class="pt ' + t + '">' + t + ' <i class="seta">' + (ab ? '▾' : '▸') + '</i></span><b class="cnt" data-v="' + (cS && cS[t] != null ? cS[t] : '') + '">' + n0(cS && cS[t]) + '</b></div>';
+    if (ab) r += '<div class="quem">' + (quem.length ? '<div class="qh"><span>Pessoa</span><span>dia</span><span>' + sem.rot + '</span></div>' + quem.map(function (lg) { return '<div class="qp"><span>' + esc(lg) + '</span><b>' + pesDia[lg][1] + '</b><em>' + (pesSem[lg] || 0) + '</em></div>'; }).join('') : '<div class="vazio">Ninguém do ' + t + ' cubou nesse dia.</div>') + '</div>';
+    return r;
+  }).join('') +
     '<div class="lt tot"><span>Total realizado</span><b class="cnt" data-v="' + (cS ? cS.tot : '') + '">' + n0(cS && cS.tot) + '</b></div>' +
     '<div class="bk-box"><span>Backlog de cubagem' + (man(S, 'cub_back') ? ' · editado' : '') + '</span><b class="cnt" data-v="' + (cS && cS.back != null ? cS.back : '') + '">' + n0(cS && cS.back) + '</b>' + spark(dias, cbV) + '</div>' +
     '<div class="cmp v"><span>' + sem.rot + ' até ' + DS[iA] + ' <b>' + n0(somaV(ateDia(cuV, iA))) + '</b></span><span>' + semAnt.rot + ' <b>' + n0(somaV(ateDia(cuVA, iA))) + '</b> ' + delta(somaV(ateDia(cuV, iA)), somaV(ateDia(cuVA, iA))) + '</span></div></div></div>';
@@ -631,6 +648,7 @@ function ligar(lista) {
   $('dProx').onclick = function () { irDia(soma(est.dia, 1)); };
   [].forEach.call(document.querySelectorAll('[data-dia]'), function (b) { b.addEventListener('click', function () { irDia(b.getAttribute('data-dia')); }); });
   [].forEach.call(document.querySelectorAll('[data-ir]'), function (b) { b.addEventListener('click', function () { var el = $(b.getAttribute('data-ir')); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }); });
+  [].forEach.call(document.querySelectorAll('[data-cubt]'), function (b) { b.onclick = function () { var t = b.getAttribute('data-cubt'); est.cubT = est.cubT === t ? '' : t; desenhar(); }; });
   $('bEdit').onclick = editar; $('bImg').onclick = gerarImagem; $('bTv').onclick = modoTv; $('bAtu').onclick = carregar;
 }
 window.addEventListener('scroll', function () {
