@@ -334,7 +334,7 @@ function hcFundo() {
   if (hcFeito || !google.script.run.analiseHc) return;
   if (D.hcEm && Date.now() - D.hcEm < 6 * 3600e3) return;
   hcFeito = true;
-  google.script.run.withSuccessHandler(function (r) { if (!r) return; (D.kv[r.data] = D.kv[r.data] || {}).hc_lc = r.hc; desenhar(); }).withFailureHandler(function () {}).analiseHc();
+  google.script.run.withSuccessHandler(function (r) { if (!r) return; (D.kv[r.data] = D.kv[r.data] || {}).hc_lc = r.hc; desenhar(); }).withFailureHandler(function (e) { D.hcErro = e.message; desenhar(); }).analiseHc();
 }
 function iniciar() {
   if (!est.dia) est.dia = soma(D.hoje, -1);
@@ -556,7 +556,7 @@ function desenhar() {
     c += '<table class="tbl"><thead><tr><th>Turno</th>' + LCS.map(function (l) { return '<th>' + LC_NOME[l] + '</th>'; }).join('') + '<th>Total</th></tr></thead><tbody>' +
       ['T1', 'T2', 'T3'].filter(function (t) { return tt[t]; }).map(function (t) { return '<tr><td><span class="pt ' + t + '">' + t + '</span></td>' + LCS.map(function (l) { return '<td>' + (tt[t][l] || 0) + '</td>'; }).join('') + '<td><b>' + tt[t].tot + '</b></td></tr>'; }).join('') + '</tbody></table>';
     c += '<p class="nota">Aux. de logística, Representante I/II, Facilitador I/II, operador de empilhadeira e de selecionadora · ativos, férias e afastados.</p>';
-  } else c += '<div class="vazio">Lendo a LISTA DE HC (leva cerca de 1 minuto)…</div>';
+  } else c += '<div class="vazio">' + (D.hcErro ? 'Não consegui ler a LISTA DE HC: ' + esc(D.hcErro) : 'Lendo a LISTA DE HC (leva cerca de 1 minuto)…') + '</div>';
   c += '</div></div>';
   h += secao('sec-pes', '02', 'Pessoas · Onboarding e HC', 'Quem entrou e como está o quadro por curva de aprendizado', c);
 
@@ -622,6 +622,7 @@ function ligar(lista) {
   $('bEdit').onclick = editar; $('bImg').onclick = gerarImagem; $('bTv').onclick = modoTv; $('bAtu').onclick = carregar;
 }
 window.addEventListener('scroll', function () {
+  $('tip').style.display = 'none';
   var at = null; [].forEach.call(document.querySelectorAll('.sec'), function (s) { if (s.getBoundingClientRect().top < 140) at = s.id; });
   [].forEach.call(document.querySelectorAll('.abas a'), function (a) { a.classList.toggle('on', a.getAttribute('data-ir') === (at || 'sec-rr')); });
 }, { passive: true });
